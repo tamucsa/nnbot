@@ -9,6 +9,7 @@ const defaults: GuildConfig = {
   nicknameFormat: "{name}",
   bannedWords: [],
   exemptRoleIds: [],
+  universityRoleEnabled: false,
 };
 
 function filePath(guildId: string) {

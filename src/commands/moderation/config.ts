@@ -24,12 +24,14 @@ export default {
             .setName("setting")
             .setDescription("Which setting to change")
             .setRequired(true)
-            .addChoices(
-              { name: "Verification Channel", value: "verificationChannelId" },
-              { name: "Verified Role", value: "verifiedRoleId" },
-              { name: "Mod Log Channel", value: "modLogChannelId" },
-              { name: "Nickname Format", value: "nicknameFormat" }
-            )
+        .addChoices(
+            { name: "Verification Category", value: "verificationCategoryId" },
+            { name: "Verified Role", value: "verifiedRoleId" },
+            { name: "Mod Log Channel", value: "modLogChannelId" },
+            { name: "Nickname Format", value: "nicknameFormat" },
+            { name: "University Role Pattern", value: "universityRolePattern" },
+            { name: "University Role Toggle", value: "universityRoleEnabled" },
+          )
         )
         .addChannelOption((o) =>
           o.setName("channel").setDescription("Channel to set")
@@ -41,6 +43,9 @@ export default {
           o
             .setName("value")
             .setDescription("Text value (for nickname format, use {name} as placeholder)")
+        )
+        .addBooleanOption((o) =>
+          o.setName("toggle").setDescription("Enable or disable university role feature")
         )
     )
     .addSubcommand((sub) =>
@@ -59,8 +64,8 @@ export default {
         .setColor(0x5865f2)
         .addFields(
           {
-            name: "Verification Channel",
-            value: config.verificationChannelId ? `<#${config.verificationChannelId}>` : "❌ Not set",
+            name: "Verification Category",
+            value: config.verificationCategoryId ? `<#${config.verificationCategoryId}>` : "❌ Not set",
             inline: true,
           },
           {
@@ -90,6 +95,13 @@ export default {
             value: config.bannedWords.length
               ? config.bannedWords.map((w) => `\`${w}\``).join(", ")
               : "None",
+          },
+          {
+            name: "University Roles",
+            value: config.universityRoleEnabled
+              ? `✅ Enabled — Pattern: \`${config.universityRolePattern ?? "not set"}\``
+              : "❌ Disabled",
+            inline: false,
           }
         );
       return interaction.reply({ embeds: [embed], ephemeral: true });
@@ -103,9 +115,9 @@ export default {
 
       let resolved: string | undefined;
 
-      if (["verificationChannelId", "modLogChannelId"].includes(setting)) {
+      if (["verificationCategoryId", "modLogChannelId"].includes(setting)) {
         if (!channel)
-          return interaction.reply({ content: "Please provide a channel.", ephemeral: true });
+          return interaction.reply({ content: "Please provide a category.", ephemeral: true });
         resolved = channel.id;
       } else if (setting === "verifiedRoleId") {
         if (!role)
@@ -123,6 +135,20 @@ export default {
             ephemeral: true,
           });
         resolved = value;
+      } else if (setting === "universityRolePattern") {
+        if (!value)
+          return interaction.reply({ content: "Please provide a regex pattern e.g. `^(\\w+)\\s+CSA$`", ephemeral: true });
+        // test the regex is valid
+        try { new RegExp(value); } catch {
+          return interaction.reply({ content: "❌ Invalid regex pattern.", ephemeral: true });
+        }
+        resolved = value;
+      } else if (setting === "universityRoleEnabled") {
+        const toggle = options.getBoolean("toggle");
+        if (toggle === null)
+          return interaction.reply({ content: "Please provide a toggle value.", ephemeral: true });
+        updateConfig(guildId, { universityRoleEnabled: toggle });
+        return interaction.reply({ content: `✅ University role feature **${toggle ? "enabled" : "disabled"}**.`, ephemeral: true });
       }
 
       if (!resolved)
@@ -137,6 +163,7 @@ export default {
         nicknameFormat: "{name}",
         bannedWords: [],
         exemptRoleIds: [],
+        universityRoleEnabled: false,
       });
       return interaction.reply({ content: "✅ Config reset to defaults.", ephemeral: true });
     }

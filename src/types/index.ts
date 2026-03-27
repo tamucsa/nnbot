@@ -13,10 +13,12 @@ export interface ExtendedClient extends Client {
 }
 
 export interface GuildConfig {
-  verificationChannelId?: string;
+  verificationCategoryId?: string;
   verifiedRoleId?: string;
   modLogChannelId?: string;
   nicknameFormat: string;
   bannedWords: string[];
   exemptRoleIds: string[];
+  universityRoleEnabled: boolean;
+  universityRolePattern?: string; // regex string e.g. "^(\w+)\s+CSA$"
 }
