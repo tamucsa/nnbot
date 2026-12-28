@@ -2,6 +2,7 @@ import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
   CommandInteractionOptionResolver,
+  MessageFlags,
   PermissionFlagsBits,
 } from "discord.js";
 import { getConfig } from "../../utils/guildConfig";
@@ -27,17 +28,17 @@ export default {
     const name = options.getString("name", true);
 
     if (!target || typeof target === "string")
-      return interaction.reply({ content: "Member not found.", ephemeral: true });
+      return interaction.reply({ content: "Member not found.", flags: MessageFlags.Ephemeral });
 
     if (!isValidName(name))
-      return interaction.reply({ content: "❌ Invalid name format.", ephemeral: true });
+      return interaction.reply({ content: "❌ Invalid name format.", flags: MessageFlags.Ephemeral });
 
     if (containsBannedWord(name, config.bannedWords))
-      return interaction.reply({ content: "❌ Name contains a banned word.", ephemeral: true });
+      return interaction.reply({ content: "❌ Name contains a banned word.", flags: MessageFlags.Ephemeral });
 
     const nickname = formatNickname(name, config.nicknameFormat);
     await (target as any).setNickname(nickname, `Set by ${interaction.user.tag}`);
 
-    return interaction.reply({ content: `✅ Nickname set to **${nickname}**.`, ephemeral: true });
+    return interaction.reply({ content: `✅ Nickname set to **${nickname}**.`, flags: MessageFlags.Ephemeral });
   },
 };

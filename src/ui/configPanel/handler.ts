@@ -2,6 +2,7 @@ import {
   ActionRowBuilder,
   Guild,
   MessageComponentInteraction,
+  MessageFlags,
   ModalBuilder,
   ModalSubmitInteraction,
   PermissionFlagsBits,
@@ -15,6 +16,11 @@ import {
   removeBannedWord,
   resetConfig,
   setExemptRoleIds,
+  setMatchPreCloseReminderEnabled,
+  setMatchPreCloseReminderOffset,
+  setMatchPreMatchReminderEnabled,
+  setMatchPreMatchReminderOffset,
+  setMatchReminderRoleId,
   setModLogChannelId,
   setNicknameFormat,
   setUniversityRoleEnabled,
@@ -28,9 +34,11 @@ import {
   MODAL_FIELDS,
   PanelNote,
   PanelSelectValue,
+  PanelSection,
   PanelView,
   FIELDS,
   getFieldMeta,
+  getFieldSection,
   panelId,
 } from "./views";
 
@@ -42,7 +50,7 @@ async function updatePanel(interaction: PanelInteraction, payload: PanelPayload)
       if (interaction.isFromMessage()) {
         await interaction.update(payload);
       } else {
-        await interaction.reply({ ...payload, ephemeral: true });
+        await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral });
       }
       return;
     }
@@ -58,7 +66,7 @@ async function updatePanel(interaction: PanelInteraction, payload: PanelPayload)
       await interaction
         .reply({
           content: "⚠️ This panel is no longer valid. Run `/panel` to open a new one.",
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
         })
         .catch(() => {});
     }
@@ -79,16 +87,26 @@ async function showFieldModal(
   const config = getConfig(guildId);
   const meta = getFieldMeta(field);
   const isFormat = field === "nicknameFormat";
+  const isOffset =
+    field === "matchPreCloseReminderOffset" || field === "matchPreMatchReminderOffset";
 
   const input = new TextInputBuilder()
     .setCustomId("value")
-    .setLabel(isFormat ? "Nickname format" : "Regex pattern")
+    .setLabel(isFormat ? "Nickname format" : isOffset ? "Reminder offset" : "Regex pattern")
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
-    .setMaxLength(isFormat ? 100 : 256)
-    .setPlaceholder(isFormat ? "e.g. {name}" : "e.g. ^(\\w+)\\s+CSA$");
+    .setMaxLength(isFormat ? 100 : isOffset ? 20 : 256)
+    .setPlaceholder(
+      isFormat ? "e.g. {name}" : isOffset ? "e.g. 30m, 2h, 1d" : "e.g. ^(\\w+)\\s+CSA$"
+    );
 
-  const current = isFormat ? config.nicknameFormat : config.universityRolePattern;
+  const current = isFormat
+    ? config.nicknameFormat
+    : isOffset
+      ? field === "matchPreCloseReminderOffset"
+        ? config.matchPreCloseReminderOffset
+        : config.matchPreMatchReminderOffset
+      : config.universityRolePattern;
   if (current) input.setValue(current);
 
   const modal = new ModalBuilder()
@@ -120,7 +138,7 @@ export async function handleConfigPanelInteraction(
 ): Promise<void> {
   if (!interaction.inGuild() || !interaction.guildId) {
     await interaction
-      .reply({ content: "This panel can only be used in a server.", ephemeral: true })
+      .reply({ content: "This panel can only be used in a server.", flags: MessageFlags.Ephemeral })
       .catch(() => {});
     return;
   }
@@ -129,7 +147,7 @@ export async function handleConfigPanelInteraction(
     await interaction
       .reply({
         content: "❌ You need the **Administrator** permission to use this panel.",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       })
       .catch(() => {});
     return;
@@ -189,6 +207,9 @@ export async function handleConfigPanelInteraction(
       case "exemptRoleIds":
         result = setExemptRoleIds(guildId, values);
         break;
+      case "matchReminderRoleId":
+        result = setMatchReminderRoleId(guildId, values[0]);
+        break;
       default:
         return;
     }
@@ -196,25 +217,60 @@ export async function handleConfigPanelInteraction(
     const note: PanelNote = result.ok
       ? { kind: "success", text: `Updated **${getFieldMeta(field).label}**.` }
       : { kind: "error", text: result.error };
-    await updatePanel(interaction, render(guildId, { kind: "main" }, note, guild));
+    await updatePanel(
+      interaction,
+      render(guildId, { kind: "section", section: getFieldSection(field) }, note, guild)
+    );
     return;
   }
 
   if (action === "toggle" && interaction.isButton()) {
-    const enabled = !getConfig(guildId).universityRoleEnabled;
-    const result = setUniversityRoleEnabled(guildId, enabled);
+    const field = parts[2] as ConfigFieldKey | undefined;
+    const config = getConfig(guildId);
+    let result: ConfigResult;
+    let successText: string;
+
+    if (field === "universityRoleEnabled") {
+      const enabled = !config.universityRoleEnabled;
+      result = setUniversityRoleEnabled(guildId, enabled);
+      successText = `University roles **${enabled ? "enabled" : "disabled"}**.`;
+    } else if (field === "matchPreCloseReminderEnabled") {
+      const enabled = !config.matchPreCloseReminderEnabled;
+      result = setMatchPreCloseReminderEnabled(guildId, enabled);
+      successText = `Pre-close reminder **${enabled ? "enabled" : "disabled"}**.`;
+    } else if (field === "matchPreMatchReminderEnabled") {
+      const enabled = !config.matchPreMatchReminderEnabled;
+      result = setMatchPreMatchReminderEnabled(guildId, enabled);
+      successText = `Pre-match reminder **${enabled ? "enabled" : "disabled"}**.`;
+    } else {
+      return;
+    }
+
     const note: PanelNote = result.ok
-      ? {
-          kind: "success",
-          text: `University roles **${enabled ? "enabled" : "disabled"}**.`,
-        }
+      ? { kind: "success", text: successText }
       : { kind: "error", text: result.error };
-    await updatePanel(interaction, render(guildId, { kind: "main" }, note, guild));
+    await updatePanel(
+      interaction,
+      render(guildId, { kind: "section", section: getFieldSection(field) }, note, guild)
+    );
     return;
   }
 
-  if (action === "nav" && parts[2] === "main") {
-    await updatePanel(interaction, render(guildId, { kind: "main" }, undefined, guild));
+  if (action === "nav") {
+    const destination = parts[2];
+    if (destination === "main") {
+      await updatePanel(interaction, render(guildId, { kind: "main" }, undefined, guild));
+    } else if (destination === "verification" || destination === "matches") {
+      await updatePanel(
+        interaction,
+        render(
+          guildId,
+          { kind: "section", section: destination as PanelSection },
+          undefined,
+          guild
+        )
+      );
+    }
     return;
   }
 
@@ -269,10 +325,20 @@ export async function handleConfigPanelInteraction(
 
       if (field === "nicknameFormat") {
         result = setNicknameFormat(guildId, value);
+        view = { kind: "section", section: getFieldSection(field) };
         successText = "Nickname format updated.";
       } else if (field === "universityRolePattern") {
         result = setUniversityRolePattern(guildId, value);
+        view = { kind: "section", section: getFieldSection(field) };
         successText = "University role pattern updated.";
+      } else if (field === "matchPreCloseReminderOffset") {
+        result = setMatchPreCloseReminderOffset(guildId, value);
+        view = { kind: "section", section: getFieldSection(field) };
+        successText = "Pre-close reminder offset updated.";
+      } else if (field === "matchPreMatchReminderOffset") {
+        result = setMatchPreMatchReminderOffset(guildId, value);
+        view = { kind: "section", section: getFieldSection(field) };
+        successText = "Pre-match reminder offset updated.";
       } else if (field === "bannedWordAdd") {
         result = addBannedWord(guildId, value);
         view = { kind: "bannedwords" };

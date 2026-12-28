@@ -16,11 +16,14 @@ import { GuildConfig } from "../../types";
 import {
   BANNED_WORDS_OPTION,
   ConfigFieldKey,
-  FIELDS,
   MODAL_FIELDS,
   PanelNote,
+  PanelSection,
   PanelView,
+  SECTION_META,
   getFieldMeta,
+  getFieldSection,
+  getFieldsForSection,
   panelId,
 } from "./views";
 
@@ -75,16 +78,109 @@ function formatCurrentValue(config: GuildConfig, field: ConfigFieldKey): string 
       return config.exemptRoleIds.length
         ? config.exemptRoleIds.map((r) => `<@&${r}>`).join(", ")
         : "None";
+    case "matchPreCloseReminderEnabled":
+      return config.matchPreCloseReminderEnabled ? "✅ Enabled" : "❌ Disabled";
+    case "matchPreMatchReminderEnabled":
+      return config.matchPreMatchReminderEnabled ? "✅ Enabled" : "❌ Disabled";
+    case "matchPreCloseReminderOffset":
+      return `\`${config.matchPreCloseReminderOffset}\``;
+    case "matchPreMatchReminderOffset":
+      return `\`${config.matchPreMatchReminderOffset}\``;
+    case "matchReminderRoleId":
+      return config.matchReminderRoleId
+        ? formatRole(config.matchReminderRoleId)
+        : "None (no ping)";
   }
 }
 
-function backButton(): ActionRowBuilder<MessageActionRowComponentBuilder> {
+function backButton(destination: "main" | PanelSection = "main"): ActionRowBuilder<MessageActionRowComponentBuilder> {
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(panelId("nav", "main"))
+      .setCustomId(panelId("nav", destination))
       .setLabel("Back")
       .setStyle(ButtonStyle.Secondary)
   );
+}
+
+function verificationFields(config: GuildConfig) {
+  return [
+    {
+      name: "Verification Category",
+      value: formatChannel(config.verificationCategoryId),
+      inline: true,
+    },
+    {
+      name: "Verified Role",
+      value: formatRole(config.verifiedRoleId),
+      inline: true,
+    },
+    {
+      name: "Mod Log Channel",
+      value: formatChannel(config.modLogChannelId),
+      inline: true,
+    },
+    {
+      name: "Nickname Format",
+      value: `\`${config.nicknameFormat}\``,
+      inline: true,
+    },
+    {
+      name: "Exempt Roles",
+      value: truncate(
+        config.exemptRoleIds.length
+          ? config.exemptRoleIds.map((r) => `<@&${r}>`).join(", ")
+          : "None",
+        1024
+      ),
+      inline: true,
+    },
+    {
+      name: "Banned Words",
+      value: truncate(
+        config.bannedWords.length
+          ? config.bannedWords.map((w) => `\`${w}\``).join(", ")
+          : "None",
+        1024
+      ),
+    },
+    {
+      name: "University Roles",
+      value: config.universityRoleEnabled
+        ? `✅ Enabled — Pattern: \`${config.universityRolePattern ?? "not set"}\``
+        : "❌ Disabled",
+      inline: false,
+    },
+  ];
+}
+
+function matchFields(config: GuildConfig) {
+  return [
+    {
+      name: "Pre-Close Reminder",
+      value: config.matchPreCloseReminderEnabled
+        ? `✅ Enabled — \`${config.matchPreCloseReminderOffset}\` before close`
+        : "❌ Disabled",
+      inline: true,
+    },
+    {
+      name: "Pre-Match Reminder",
+      value: config.matchPreMatchReminderEnabled
+        ? `✅ Enabled — \`${config.matchPreMatchReminderOffset}\` before match`
+        : "❌ Disabled",
+      inline: true,
+    },
+    {
+      name: "Reminder Ping Role",
+      value: config.matchReminderRoleId
+        ? `<@&${config.matchReminderRoleId}>`
+        : "None (no ping)",
+      inline: true,
+    },
+  ];
+}
+
+function sectionFields(config: GuildConfig, section: PanelSection) {
+  return section === "verification" ? verificationFields(config) : matchFields(config);
 }
 
 function buildConfigEmbed(
@@ -96,54 +192,25 @@ function buildConfigEmbed(
     .setTitle("⚙️ Server Config")
     .setColor(noteColor(note))
     .setDescription(description ? `${notePrefix(note)}${description}` : null)
-    .addFields(
-      {
-        name: "Verification Category",
-        value: formatChannel(config.verificationCategoryId),
-        inline: true,
-      },
-      {
-        name: "Verified Role",
-        value: formatRole(config.verifiedRoleId),
-        inline: true,
-      },
-      {
-        name: "Mod Log Channel",
-        value: formatChannel(config.modLogChannelId),
-        inline: true,
-      },
-      {
-        name: "Nickname Format",
-        value: `\`${config.nicknameFormat}\``,
-        inline: true,
-      },
-      {
-        name: "Exempt Roles",
-        value: truncate(
-          config.exemptRoleIds.length
-            ? config.exemptRoleIds.map((r) => `<@&${r}>`).join(", ")
-            : "None",
-          1024
-        ),
-        inline: true,
-      },
-      {
-        name: "Banned Words",
-        value: truncate(
-          config.bannedWords.length
-            ? config.bannedWords.map((w) => `\`${w}\``).join(", ")
-            : "None",
-          1024
-        ),
-      },
-      {
-        name: "University Roles",
-        value: config.universityRoleEnabled
-          ? `✅ Enabled — Pattern: \`${config.universityRolePattern ?? "not set"}\``
-          : "❌ Disabled",
-        inline: false,
-      }
-    );
+    .addFields([
+      ...verificationFields(config),
+      ...matchFields(config),
+    ]);
+}
+
+function buildSectionEmbed(
+  config: GuildConfig,
+  section: PanelSection,
+  note?: PanelNote
+): EmbedBuilder {
+  const meta = SECTION_META[section];
+  return new EmbedBuilder()
+    .setTitle(`⚙️ ${meta.emoji} ${meta.label}`)
+    .setColor(noteColor(note))
+    .setDescription(
+      `${notePrefix(note)}${meta.description}\n\nSelect a setting below to edit it. Changes apply immediately.`
+    )
+    .addFields(sectionFields(config, section));
 }
 
 export function renderConfigSummary(guildId: string): { embeds: EmbedBuilder[] } {
@@ -156,31 +223,36 @@ export function renderConfigSummary(guildId: string): { embeds: EmbedBuilder[] }
 }
 
 function renderMain(
-  config: GuildConfig,
+  _config: GuildConfig,
   note?: PanelNote
 ): PanelPayload {
-  const embed = buildConfigEmbed(
-    config,
-    note,
-    "Select a setting below to edit it. Changes apply immediately."
-  );
-
-  const settingsMenu = new StringSelectMenuBuilder()
-    .setCustomId(panelId("pick"))
-    .setPlaceholder("Select a setting to edit")
-    .addOptions(
-      ...FIELDS.map((field) =>
-        new StringSelectMenuOptionBuilder()
-          .setLabel(field.label)
-          .setDescription(field.description)
-          .setValue(field.key)
-      ),
-      new StringSelectMenuOptionBuilder()
-        .setLabel(BANNED_WORDS_OPTION.label)
-        .setDescription(BANNED_WORDS_OPTION.description)
-        .setValue(BANNED_WORDS_OPTION.key)
+  const embed = new EmbedBuilder()
+    .setTitle("⚙️ Server Config")
+    .setColor(noteColor(note))
+    .setDescription(
+      `${notePrefix(note)}Choose a category below to configure. Changes apply immediately.`
+    )
+    .addFields(
+      {
+        name: `${SECTION_META.verification.emoji} ${SECTION_META.verification.label}`,
+        value: SECTION_META.verification.description,
+        inline: false,
+      },
+      {
+        name: `${SECTION_META.matches.emoji} ${SECTION_META.matches.label}`,
+        value: SECTION_META.matches.description,
+        inline: false,
+      }
     );
 
+  const verificationButton = new ButtonBuilder()
+    .setCustomId(panelId("nav", "verification"))
+    .setLabel("Verification & Moderation")
+    .setStyle(ButtonStyle.Primary);
+  const matchesButton = new ButtonBuilder()
+    .setCustomId(panelId("nav", "matches"))
+    .setLabel("Match Announcements")
+    .setStyle(ButtonStyle.Primary);
   const resetButton = new ButtonBuilder()
     .setCustomId(panelId("reset"))
     .setLabel("Reset Config")
@@ -189,8 +261,49 @@ function renderMain(
   return {
     embeds: [embed],
     components: [
-      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(settingsMenu),
+      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+        verificationButton,
+        matchesButton
+      ),
       new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(resetButton),
+    ],
+  };
+}
+
+function renderSection(
+  config: GuildConfig,
+  section: PanelSection,
+  note?: PanelNote
+): PanelPayload {
+  const meta = SECTION_META[section];
+  const embed = buildSectionEmbed(config, section, note);
+
+  const options = getFieldsForSection(section).map((field) =>
+    new StringSelectMenuOptionBuilder()
+      .setLabel(field.label)
+      .setDescription(field.description)
+      .setValue(field.key)
+  );
+
+  if (section === "verification") {
+    options.push(
+      new StringSelectMenuOptionBuilder()
+        .setLabel(BANNED_WORDS_OPTION.label)
+        .setDescription(BANNED_WORDS_OPTION.description)
+        .setValue(BANNED_WORDS_OPTION.key)
+    );
+  }
+
+  const settingsMenu = new StringSelectMenuBuilder()
+    .setCustomId(panelId("pick"))
+    .setPlaceholder(`Select a setting in ${meta.label}`)
+    .addOptions(options);
+
+  return {
+    embeds: [embed],
+    components: [
+      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(settingsMenu),
+      backButton("main"),
     ],
   };
 }
@@ -240,21 +353,34 @@ function renderEdit(
     components.push(
       new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)
     );
-  } else if (field === "verifiedRoleId" || field === "exemptRoleIds") {
+  } else if (
+    field === "verifiedRoleId" ||
+    field === "exemptRoleIds" ||
+    field === "matchReminderRoleId"
+  ) {
     const multi = field === "exemptRoleIds";
+    const optional = multi || field === "matchReminderRoleId";
     const select = new RoleSelectMenuBuilder()
       .setCustomId(panelId("apply", field))
       .setPlaceholder(
-        multi ? "Select exempt roles (optional)" : "Select the verified role"
+        multi
+          ? "Select exempt roles (optional)"
+          : field === "matchReminderRoleId"
+            ? "Select a role to ping on reminders (optional)"
+            : "Select the verified role"
       )
-      .setMinValues(multi ? 0 : 1)
+      .setMinValues(optional ? 0 : 1)
       .setMaxValues(multi ? 25 : 1);
 
     const currentIds = multi
       ? config.exemptRoleIds
-      : config.verifiedRoleId
-        ? [config.verifiedRoleId]
-        : [];
+      : field === "matchReminderRoleId"
+        ? config.matchReminderRoleId
+          ? [config.matchReminderRoleId]
+          : []
+        : config.verifiedRoleId
+          ? [config.verifiedRoleId]
+          : [];
     const validIds = guild
       ? currentIds.filter((id) => guild.roles.cache.has(id))
       : currentIds;
@@ -263,11 +389,32 @@ function renderEdit(
     components.push(
       new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)
     );
-  } else if (field === "universityRoleEnabled") {
-    const enabled = config.universityRoleEnabled;
+  } else if (
+    field === "universityRoleEnabled" ||
+    field === "matchPreCloseReminderEnabled" ||
+    field === "matchPreMatchReminderEnabled"
+  ) {
+    const enabled =
+      field === "universityRoleEnabled"
+        ? config.universityRoleEnabled
+        : field === "matchPreCloseReminderEnabled"
+          ? config.matchPreCloseReminderEnabled
+          : config.matchPreMatchReminderEnabled;
+    const toggleLabel =
+      field === "universityRoleEnabled"
+        ? enabled
+          ? "Disable University Roles"
+          : "Enable University Roles"
+        : field === "matchPreCloseReminderEnabled"
+          ? enabled
+            ? "Disable Pre-Close Reminder"
+            : "Enable Pre-Close Reminder"
+          : enabled
+            ? "Disable Pre-Match Reminder"
+            : "Enable Pre-Match Reminder";
     const toggle = new ButtonBuilder()
       .setCustomId(panelId("toggle", field))
-      .setLabel(enabled ? "Disable University Roles" : "Enable University Roles")
+      .setLabel(toggleLabel)
       .setStyle(enabled ? ButtonStyle.Danger : ButtonStyle.Success);
     components.push(
       new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(toggle)
@@ -282,7 +429,7 @@ function renderEdit(
     );
   }
 
-  components.push(backButton());
+  components.push(backButton(getFieldSection(field)));
   return { embeds: [embed], components };
 }
 
@@ -325,7 +472,7 @@ function renderBannedWords(
     new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
       addButton,
       new ButtonBuilder()
-        .setCustomId(panelId("nav", "main"))
+        .setCustomId(panelId("nav", "verification"))
         .setLabel("Back")
         .setStyle(ButtonStyle.Secondary)
     )
@@ -368,6 +515,8 @@ export function renderConfigPanel(
   const config = getConfig(guildId);
 
   switch (view.kind) {
+    case "section":
+      return renderSection(config, view.section, note);
     case "edit":
       return renderEdit(config, view.field, note, guild);
     case "bannedwords":

@@ -1,6 +1,7 @@
 import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
+  MessageFlags,
   PermissionFlagsBits,
 } from "discord.js";
 import { renderConfigSummary } from "../../ui/configPanel/render";
@@ -15,14 +16,14 @@ export default {
     if (!interaction.guildId) {
       return interaction.reply({
         content: "This command can only be used in a server.",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
 
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       return interaction.reply({
         content: "❌ You need the **Administrator** permission to view the config.",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
 

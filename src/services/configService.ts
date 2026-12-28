@@ -1,5 +1,6 @@
 import { getConfig, saveConfig, updateConfig } from "../utils/guildConfig";
 import { GuildConfig } from "../types";
+import { parseDurationMs } from "../utils/time";
 
 export type ConfigResult =
   | { ok: true; config: GuildConfig }
@@ -18,6 +19,10 @@ const defaults: GuildConfig = {
   bannedWords: [],
   exemptRoleIds: [],
   universityRoleEnabled: false,
+  matchPreCloseReminderEnabled: true,
+  matchPreMatchReminderEnabled: true,
+  matchPreCloseReminderOffset: "2h",
+  matchPreMatchReminderOffset: "1h",
 };
 
 export function setVerificationCategoryId(guildId: string, channelId: string): ConfigResult {
@@ -65,6 +70,39 @@ export function setExemptRoleIds(guildId: string, roleIds: string[]): ConfigResu
   return ok(guildId);
 }
 
+export function setMatchPreCloseReminderEnabled(guildId: string, enabled: boolean): ConfigResult {
+  updateConfig(guildId, { matchPreCloseReminderEnabled: enabled });
+  return ok(guildId);
+}
+
+export function setMatchPreMatchReminderEnabled(guildId: string, enabled: boolean): ConfigResult {
+  updateConfig(guildId, { matchPreMatchReminderEnabled: enabled });
+  return ok(guildId);
+}
+
+export function setMatchPreCloseReminderOffset(guildId: string, value: string): ConfigResult {
+  const offset = value.trim();
+  if (!parseDurationMs(offset)) {
+    return fail("Invalid reminder offset. Use a duration like `30m`, `2h`, or `1d`.");
+  }
+  updateConfig(guildId, { matchPreCloseReminderOffset: offset });
+  return ok(guildId);
+}
+
+export function setMatchPreMatchReminderOffset(guildId: string, value: string): ConfigResult {
+  const offset = value.trim();
+  if (!parseDurationMs(offset)) {
+    return fail("Invalid reminder offset. Use a duration like `30m`, `2h`, or `1d`.");
+  }
+  updateConfig(guildId, { matchPreMatchReminderOffset: offset });
+  return ok(guildId);
+}
+
+export function setMatchReminderRoleId(guildId: string, roleId?: string): ConfigResult {
+  updateConfig(guildId, { matchReminderRoleId: roleId || undefined });
+  return ok(guildId);
+}
+
 export function addBannedWord(guildId: string, word: string): ConfigResult {
   const normalized = word.trim().toLowerCase();
   if (!normalized) return fail("Banned word cannot be empty.");
@@ -91,6 +129,10 @@ export function resetConfig(guildId: string): ConfigResult {
     bannedWords: [],
     exemptRoleIds: [],
     universityRoleEnabled: defaults.universityRoleEnabled,
+    matchPreCloseReminderEnabled: defaults.matchPreCloseReminderEnabled,
+    matchPreMatchReminderEnabled: defaults.matchPreMatchReminderEnabled,
+    matchPreCloseReminderOffset: defaults.matchPreCloseReminderOffset,
+    matchPreMatchReminderOffset: defaults.matchPreMatchReminderOffset,
   });
   return ok(guildId);
 }

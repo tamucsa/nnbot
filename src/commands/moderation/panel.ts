@@ -1,6 +1,7 @@
 import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
+  MessageFlags,
   PermissionFlagsBits,
 } from "discord.js";
 import { renderConfigPanel } from "../../ui/configPanel/render";
@@ -15,14 +16,14 @@ export default {
     if (!interaction.guildId || !interaction.guild) {
       return interaction.reply({
         content: "This command can only be used in a server.",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
 
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       return interaction.reply({
         content: "❌ You need the **Administrator** permission to use this panel.",
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
       });
     }
 
@@ -36,7 +37,7 @@ export default {
     return interaction.reply({
       embeds: payload.embeds,
       components: payload.components,
-      ephemeral: true,
+      flags: MessageFlags.Ephemeral,
     });
   },
 };
