@@ -23,6 +23,7 @@ const defaults: GuildConfig = {
   matchPreMatchReminderEnabled: true,
   matchPreCloseReminderOffset: "2h",
   matchPreMatchReminderOffset: "1h",
+  imleaguesPollMinutes: 15,
 };
 
 export function setVerificationCategoryId(guildId: string, channelId: string): ConfigResult {
@@ -103,6 +104,14 @@ export function setMatchReminderRoleId(guildId: string, roleId?: string): Config
   return ok(guildId);
 }
 
+export function setImleaguesPollMinutes(guildId: string, minutes: number): ConfigResult {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    return fail("Poll interval must be a whole number of minutes between 1 and 1440.");
+  }
+  updateConfig(guildId, { imleaguesPollMinutes: minutes });
+  return ok(guildId);
+}
+
 export function addBannedWord(guildId: string, word: string): ConfigResult {
   const normalized = word.trim().toLowerCase();
   if (!normalized) return fail("Banned word cannot be empty.");
@@ -133,6 +142,7 @@ export function resetConfig(guildId: string): ConfigResult {
     matchPreMatchReminderEnabled: defaults.matchPreMatchReminderEnabled,
     matchPreCloseReminderOffset: defaults.matchPreCloseReminderOffset,
     matchPreMatchReminderOffset: defaults.matchPreMatchReminderOffset,
+    imleaguesPollMinutes: defaults.imleaguesPollMinutes,
   });
   return ok(guildId);
 }

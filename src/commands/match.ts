@@ -12,13 +12,14 @@ import {
   cancelAnnouncement,
   closeAnnouncement,
   postMatchAnnouncement,
+  removeAnnouncementRecords,
   rescheduleAnnouncement,
 } from "../services/matchAnnouncementService";
 import { getAnnouncement, listAnnouncements } from "../services/announcementStore";
 import { discordTimestamp, parseDateTime, parseDurationMs } from "../utils/time";
 
 const DEFAULT_CLOSE_DURATION = "24h";
-const ADMIN_ONLY_SUBCOMMANDS = new Set(["list", "close", "cancel"]);
+const ADMIN_ONLY_SUBCOMMANDS = new Set(["list", "clear", "close", "cancel"]);
 
 async function handleList(interaction: ChatInputCommandInteraction): Promise<void> {
   const status = interaction.options.getString("status") ?? "all";
@@ -58,6 +59,51 @@ async function handleList(interaction: ChatInputCommandInteraction): Promise<voi
   }
 
   await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+}
+
+async function handleClear(interaction: ChatInputCommandInteraction): Promise<void> {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  const status = interaction.options.getString("status") ?? "finished";
+  const all = listAnnouncements().filter(
+    (announcement) => announcement.guildId === interaction.guildId
+  );
+  const openCount = all.filter((announcement) => announcement.status === "open").length;
+  const targets =
+    status === "finished"
+      ? all.filter(
+          (announcement) =>
+            announcement.status === "closed" || announcement.status === "cancelled"
+        )
+      : all.filter((announcement) => announcement.status === status);
+
+  if (targets.length === 0) {
+    await interaction.editReply({
+      content:
+        `No ${status === "finished" ? "closed or cancelled" : status} announcement records to clear.` +
+        (openCount > 0 ? ` ${openCount} open announcement(s) preserved.` : ""),
+    });
+    return;
+  }
+
+  const closedCount = targets.filter((a) => a.status === "closed").length;
+  const cancelledCount = targets.filter((a) => a.status === "cancelled").length;
+  const removed = removeAnnouncementRecords(targets.map((a) => a.id));
+
+  const removedParts = [
+    closedCount > 0 ? `${closedCount} closed` : undefined,
+    cancelledCount > 0 ? `${cancelledCount} cancelled` : undefined,
+  ].filter((part): part is string => Boolean(part));
+
+  const lines = [
+    `🧹 Cleared **${removed}** announcement record(s)${removedParts.length ? ` (${removedParts.join(", ")})` : ""}.`,
+  ];
+  if (openCount > 0) {
+    lines.push(`• ${openCount} open announcement(s) were preserved.`);
+  }
+  lines.push("• Stored records and their timers were removed; Discord messages were left in place.");
+
+  await interaction.editReply({ content: lines.join("\n") });
 }
 
 async function handleClose(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -214,6 +260,22 @@ export default {
     )
     .addSubcommand((sub) =>
       sub
+        .setName("clear")
+        .setDescription("Clear stored finished announcement records from /match list")
+        .addStringOption((o) =>
+          o
+            .setName("status")
+            .setDescription("Which records to remove (default: Closed and cancelled)")
+            .setRequired(false)
+            .addChoices(
+              { name: "Closed and cancelled", value: "finished" },
+              { name: "Closed", value: "closed" },
+              { name: "Cancelled", value: "cancelled" }
+            )
+        )
+    )
+    .addSubcommand((sub) =>
+      sub
         .setName("close")
         .setDescription("Immediately collect reactions and close an announcement")
         .addStringOption((o) =>
@@ -256,6 +318,7 @@ export default {
     }
 
     if (subcommand === "list") return handleList(interaction);
+    if (subcommand === "clear") return handleClear(interaction);
     if (subcommand === "close") return handleClose(interaction);
     if (subcommand === "cancel") return handleCancel(interaction);
     if (subcommand !== "announce") return;

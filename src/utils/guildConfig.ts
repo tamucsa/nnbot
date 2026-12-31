@@ -14,6 +14,7 @@ const defaults: GuildConfig = {
   matchPreMatchReminderEnabled: true,
   matchPreCloseReminderOffset: "2h",
   matchPreMatchReminderOffset: "1h",
+  imleaguesPollMinutes: 15,
 };
 
 function filePath(guildId: string) {

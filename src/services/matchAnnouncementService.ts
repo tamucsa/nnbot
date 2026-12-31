@@ -18,6 +18,7 @@ import { getConfig } from "../utils/guildConfig";
 import { discordTimestamp, parseDurationMs } from "../utils/time";
 import {
   createAnnouncement,
+  deleteAnnouncements,
   getAnnouncement,
   listAnnouncements,
   updateAnnouncement,
@@ -259,6 +260,26 @@ function scheduleNext(client: Client, id: string): void {
   tick();
 }
 
+async function buildRoleMention(
+  guild: TextChannel["guild"],
+  roleId?: string
+): Promise<{ mention: string; allowedMentions: MessageMentionOptions }> {
+  if (!roleId) return { mention: "", allowedMentions: {} };
+
+  if (roleId === guild.id) {
+    // @everyone is a built-in role; using <@&guildId> renders as "@@everyone".
+    return { mention: "@everyone", allowedMentions: { parse: ["everyone"] } };
+  }
+
+  const role =
+    guild.roles.cache.get(roleId) ??
+    (await guild.roles.fetch(roleId).catch(() => null));
+  if (!role) return { mention: "", allowedMentions: {} };
+
+  // Mention by ID so any role name (including names starting with @) works.
+  return { mention: `<@&${role.id}>`, allowedMentions: { roles: [role.id] } };
+}
+
 async function sendReminder(
   client: Client,
   announcement: MatchAnnouncement,
@@ -285,26 +306,12 @@ async function sendReminder(
   const message = await textChannel.messages.fetch(announcement.messageId);
 
   const roleId = announcement.pingRoleId ?? config.matchReminderRoleId;
-  let mention = "";
-  const allowedMentions: MessageMentionOptions = { repliedUser: false };
-
-  if (roleId) {
-    if (roleId === textChannel.guild.id) {
-      // @everyone is a built-in role; using <@&guildId> renders as "@@everyone".
-      mention = "@everyone ";
-      allowedMentions.parse = ["everyone"];
-    } else {
-      const role =
-        textChannel.guild.roles.cache.get(roleId) ??
-        (await textChannel.guild.roles.fetch(roleId).catch(() => null));
-
-      if (role) {
-        // Mention by ID so any role name (including names starting with @) works.
-        mention = `<@&${role.id}> `;
-        allowedMentions.roles = [role.id];
-      }
-    }
-  }
+  const roleMention = await buildRoleMention(textChannel.guild, roleId);
+  const mention = roleMention.mention ? `${roleMention.mention} ` : "";
+  const allowedMentions: MessageMentionOptions = {
+    ...roleMention.allowedMentions,
+    repliedUser: false,
+  };
 
   const teamMatch = `**${announcement.teamName} vs ${announcement.opponent}**`;
   let content: string;
@@ -391,6 +398,10 @@ export interface PostAnnouncementInput {
   pingRoleId?: string;
   source?: "manual" | "imleagues";
   createdBy: string;
+  pingOnPost?: boolean;
+  trackedTeamId?: string;
+  externalGameKey?: string;
+  externalGameType?: string;
 }
 
 export async function postMatchAnnouncement(
@@ -412,10 +423,24 @@ export async function postMatchAnnouncement(
     status: "open",
     source: input.source ?? "manual",
     pingRoleId: input.pingRoleId,
+    trackedTeamId: input.trackedTeamId,
+    externalGameKey: input.externalGameKey,
+    externalGameType: input.externalGameType,
     handledReminders: [],
   };
 
+  let content: string | undefined;
+  let allowedMentions: MessageMentionOptions | undefined;
+  if (input.pingOnPost && input.pingRoleId) {
+    const roleMention = await buildRoleMention(input.channel.guild, input.pingRoleId);
+    if (roleMention.mention) {
+      content = roleMention.mention;
+      allowedMentions = roleMention.allowedMentions;
+    }
+  }
+
   const message = await input.channel.send({
+    ...(content ? { content, allowedMentions } : {}),
     embeds: [buildAnnouncementEmbed(draft)],
   });
 
@@ -530,8 +555,40 @@ export async function cancelAnnouncement(
   return updated;
 }
 
+export async function updateAnnouncementDetails(
+  client: Client,
+  id: string,
+  updates: Partial<Pick<MatchAnnouncement, "teamName" | "opponent" | "sport" | "location">>
+): Promise<MatchAnnouncement | null> {
+  const current = getAnnouncement(id);
+  if (!current || current.status === "cancelled") return current ?? null;
+
+  const updated = updateAnnouncement(id, updates) ?? null;
+  if (!updated) return null;
+
+  try {
+    const channel = await client.channels.fetch(updated.channelId);
+    if (channel && channel.type === ChannelType.GuildText) {
+      const message = await (channel as TextChannel).messages.fetch(updated.messageId);
+      await message.edit({ embeds: [buildAnnouncementEmbed(updated)] });
+    }
+  } catch (err) {
+    console.error(`Failed to update match announcement ${id} details:`, err);
+  }
+
+  return updated;
+}
+
 export function rescheduleAnnouncement(client: Client, id: string): void {
   scheduleNext(client, id);
+}
+
+/** Removes stored announcement records and stops their timers without touching Discord messages. */
+export function removeAnnouncementRecords(ids: string[]): number {
+  for (const id of ids) {
+    cancelScheduledTimer(id);
+  }
+  return deleteAnnouncements(ids);
 }
 
 export function restoreOpenAnnouncements(client: Client): void {

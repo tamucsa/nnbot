@@ -176,6 +176,11 @@ function matchFields(config: GuildConfig) {
         : "None (no ping)",
       inline: true,
     },
+    {
+      name: "IMLeagues Poll Interval",
+      value: `Every ${config.imleaguesPollMinutes} minute(s) — change with \`/imleagues poll\``,
+      inline: false,
+    },
   ];
 }
 

@@ -53,3 +53,13 @@ export function updateAnnouncement(
   writeAll(all);
   return updated;
 }
+
+export function deleteAnnouncements(ids: string[]): number {
+  if (ids.length === 0) return 0;
+  const all = readAll();
+  const idSet = new Set(ids);
+  const next = all.filter((announcement) => !idSet.has(announcement.id));
+  const removed = all.length - next.length;
+  if (removed > 0) writeAll(next);
+  return removed;
+}
