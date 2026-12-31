@@ -10,6 +10,11 @@ const defaults: GuildConfig = {
   bannedWords: [],
   exemptRoleIds: [],
   universityRoleEnabled: false,
+  matchPreCloseReminderEnabled: true,
+  matchPreMatchReminderEnabled: true,
+  matchPreCloseReminderOffset: "2h",
+  matchPreMatchReminderOffset: "1h",
+  imleaguesPollMinutes: 15,
 };
 
 function filePath(guildId: string) {

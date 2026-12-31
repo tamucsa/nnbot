@@ -1,22 +1,10 @@
 import "dotenv/config";
 import { REST, Routes } from "discord.js";
-import fs from "fs";
 import path from "path";
+import { loadCommands } from "./utils/moduleLoader";
 
-const commands: unknown[] = [];
 const commandsPath = path.join(__dirname, "commands");
-
-fs.readdirSync(commandsPath).forEach((folder) => {
-  const folderPath = path.join(commandsPath, folder);
-  fs.readdirSync(folderPath)
-    .filter((f) => f.endsWith(".ts") || f.endsWith(".js"))
-    .forEach((file) => {
-      const command = require(path.join(folderPath, file)).default;
-      if (command?.data) {
-        commands.push(command.data.toJSON());
-      }
-    });
-});
+const commands = loadCommands(commandsPath).map((command) => command.data.toJSON());
 
 const rest = new REST().setToken(process.env.DISCORD_TOKEN!);
 
