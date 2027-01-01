@@ -11,10 +11,7 @@ import {
   TextChannel,
 } from "discord.js";
 import { getConfig } from "../utils/guildConfig";
-import {
-  ImleaguesAnnouncementMode,
-  TrackedTeam,
-} from "../types";
+import { ImleaguesAnnouncementMode, TrackedTeam } from "../types";
 import {
   addDaysToDateString,
   discordTimestamp,
@@ -29,10 +26,7 @@ import {
   extractTeamId,
   fetchNetworkSchedule,
 } from "../services/imleagues/client";
-import {
-  ParsedScheduleGame,
-  parseUsDateToIso,
-} from "../services/imleagues/parsers";
+import { ParsedScheduleGame, parseUsDateToIso } from "../services/imleagues/parsers";
 import {
   createTrackedTeam,
   listTrackedGames,
@@ -77,7 +71,7 @@ function makeTeamId(): string {
 
 function resolveTrackedTeam(
   guildId: string,
-  input: string
+  input: string,
 ): { team?: TrackedTeam; error?: string } {
   const value = input.trim();
   if (!value) return { error: "Please provide a tracked team ID or name." };
@@ -114,7 +108,7 @@ function resolveTrackedTeam(
 
 async function validateTextChannel(
   interaction: ChatInputCommandInteraction,
-  channel: Channel | null | undefined
+  channel: Channel | null | undefined,
 ): Promise<{ channel?: TextChannel; error?: string }> {
   if (!channel || channel.type !== ChannelType.GuildText) {
     return { error: "Please choose a standard text channel for announcements." };
@@ -175,7 +169,7 @@ async function handleTrack(interaction: ChatInputCommandInteraction): Promise<un
   const networkId = extractNetworkId(networkRaw);
   if (!networkId) {
     return fail(
-      "❌ Invalid network URL or ID. Use an IMLeagues school URL like `https://www.imleagues.com/spa/intramural/<networkId>/home` or the network ID itself."
+      "❌ Invalid network URL or ID. Use an IMLeagues school URL like `https://www.imleagues.com/spa/intramural/<networkId>/home` or the network ID itself.",
     );
   }
 
@@ -183,22 +177,19 @@ async function handleTrack(interaction: ChatInputCommandInteraction): Promise<un
   const teamId = extractTeamId(teamRaw);
   if (!teamId) {
     return fail(
-      "❌ Invalid team URL or ID. Use an IMLeagues team URL like `https://www.imleagues.com/spa/team/<teamId>/home` or the team ID itself."
+      "❌ Invalid team URL or ID. Use an IMLeagues team URL like `https://www.imleagues.com/spa/team/<teamId>/home` or the team ID itself.",
     );
   }
 
   const timezone = options.getString("timezone", true).trim();
   if (!isValidTimeZone(timezone)) {
     return fail(
-      "❌ Invalid IANA timezone. Examples: `America/Chicago`, `America/New_York`, `America/Los_Angeles`, `UTC`."
+      "❌ Invalid IANA timezone. Examples: `America/Chicago`, `America/New_York`, `America/Los_Angeles`, `UTC`.",
     );
   }
 
   const selectedChannel = options.getChannel("channel") ?? interaction.channel;
-  const channelResult = await validateTextChannel(
-    interaction,
-    selectedChannel as Channel | null
-  );
+  const channelResult = await validateTextChannel(interaction, selectedChannel as Channel | null);
   if (!channelResult.channel) return fail(`❌ ${channelResult.error}`);
   const channel = channelResult.channel;
 
@@ -211,11 +202,11 @@ async function handleTrack(interaction: ChatInputCommandInteraction): Promise<un
   }
 
   const duplicate = listTrackedTeams(guildId).find(
-    (team) => team.networkId === networkId && team.teamId === teamId
+    (team) => team.networkId === networkId && team.teamId === teamId,
   );
   if (duplicate) {
     return fail(
-      `❌ That IMLeagues team is already tracked as \`${duplicate.id}\` (${duplicate.teamName}). Use \`/imleagues edit\` to change it.`
+      `❌ That IMLeagues team is already tracked as \`${duplicate.id}\` (${duplicate.teamName}). Use \`/imleagues edit\` to change it.`,
     );
   }
 
@@ -235,22 +226,18 @@ async function handleTrack(interaction: ChatInputCommandInteraction): Promise<un
 
   if (mode === "relative") {
     if (!offsetRaw || !parseDurationMs(offsetRaw)) {
-      return fail(
-        "❌ Relative timing requires `offset`, a duration like `2h`, `90m`, or `1d`."
-      );
+      return fail("❌ Relative timing requires `offset`, a duration like `2h`, `90m`, or `1d`.");
     }
     announcementOffset = offsetRaw;
   } else if (mode === "fixed") {
     if (!timeRaw) {
       return fail(
-        "❌ Fixed time-of-day timing requires `time`, a 24-hour clock time like `18:00` (in the team timezone)."
+        "❌ Fixed time-of-day timing requires `time`, a 24-hour clock time like `18:00` (in the team timezone).",
       );
     }
     const normalized = parseClockTime(timeRaw);
     if (!normalized) {
-      return fail(
-        "❌ Invalid `time`. Use a clock time like `18:00` or `6:00pm`."
-      );
+      return fail("❌ Invalid `time`. Use a clock time like `18:00` or `6:00pm`.");
     }
     announcementTime = normalized;
   }
@@ -286,7 +273,7 @@ async function handleTrack(interaction: ChatInputCommandInteraction): Promise<un
   });
 
   const client = interaction.client as Client;
-  let syncSummary = "Initial sync has not run yet.";
+  let syncSummary: string;
   try {
     const stats = await runImleaguesSyncForTeam(client, team);
     syncSummary = formatSyncSummary(stats);
@@ -303,7 +290,7 @@ async function handleTrack(interaction: ChatInputCommandInteraction): Promise<un
         `• Timezone: \`${team.timezone}\` · Timing: ${formatTiming(team)}\n` +
         `• RSVP close: \`${team.closeOffset}\` before match\n\n` +
         syncSummary,
-      1950
+      1950,
     ),
   });
 }
@@ -314,10 +301,7 @@ async function handleEdit(interaction: ChatInputCommandInteraction): Promise<unk
   const guildId = interaction.guildId!;
   const options = interaction.options;
 
-  const resolved = resolveTrackedTeam(
-    guildId,
-    options.getString("team", true)
-  );
+  const resolved = resolveTrackedTeam(guildId, options.getString("team", true));
   if (!resolved.team) return fail(`❌ ${resolved.error}`);
   const team = resolved.team;
 
@@ -347,10 +331,7 @@ async function handleEdit(interaction: ChatInputCommandInteraction): Promise<unk
 
   const channelOption = options.getChannel("channel");
   if (channelOption) {
-    const channelResult = await validateTextChannel(
-      interaction,
-      channelOption as Channel
-    );
+    const channelResult = await validateTextChannel(interaction, channelOption as Channel);
     if (!channelResult.channel) return fail(`❌ ${channelResult.error}`);
     changes.channelId = channelResult.channel.id;
     changedLabels.push("channel");
@@ -361,7 +342,7 @@ async function handleEdit(interaction: ChatInputCommandInteraction): Promise<unk
     const timezone = timezoneOption.trim();
     if (!isValidTimeZone(timezone)) {
       return fail(
-        "❌ Invalid IANA timezone. Examples: `America/Chicago`, `America/New_York`, `America/Los_Angeles`, `UTC`."
+        "❌ Invalid IANA timezone. Examples: `America/Chicago`, `America/New_York`, `America/Los_Angeles`, `UTC`.",
       );
     }
     changes.timezone = timezone;
@@ -387,8 +368,7 @@ async function handleEdit(interaction: ChatInputCommandInteraction): Promise<unk
   const timingOption = options.getString("timing") as ImleaguesAnnouncementMode | null;
   const offsetOption = options.getString("offset");
   const timeOption = options.getString("time");
-  const timingTouched =
-    timingOption !== null || offsetOption !== null || timeOption !== null;
+  const timingTouched = timingOption !== null || offsetOption !== null || timeOption !== null;
 
   if (timingTouched) {
     const newMode = timingOption ?? team.announcementMode;
@@ -405,23 +385,19 @@ async function handleEdit(interaction: ChatInputCommandInteraction): Promise<unk
     changes.announcementMode = newMode;
     if (newMode === "relative") {
       const offset =
-        offsetRaw ??
-        (team.announcementMode === "relative" ? team.announcementOffset : undefined);
+        offsetRaw ?? (team.announcementMode === "relative" ? team.announcementOffset : undefined);
       if (!offset || !parseDurationMs(offset)) {
-        return fail(
-          "❌ Relative timing requires a valid `offset` like `2h`, `90m`, or `1d`."
-        );
+        return fail("❌ Relative timing requires a valid `offset` like `2h`, `90m`, or `1d`.");
       }
       changes.announcementOffset = offset;
       changes.announcementTime = undefined;
     } else if (newMode === "fixed") {
       const candidate =
-        timeRaw ??
-        (team.announcementMode === "fixed" ? team.announcementTime : undefined);
+        timeRaw ?? (team.announcementMode === "fixed" ? team.announcementTime : undefined);
       const normalized = candidate ? parseClockTime(candidate) : null;
       if (!normalized) {
         return fail(
-          "❌ Fixed time-of-day timing requires a valid `time` like `18:00` or `6:00pm`."
+          "❌ Fixed time-of-day timing requires a valid `time` like `18:00` or `6:00pm`.",
         );
       }
       changes.announcementTime = normalized;
@@ -441,14 +417,12 @@ async function handleEdit(interaction: ChatInputCommandInteraction): Promise<unk
   if (!updated) return fail("❌ Tracked team record no longer exists.");
 
   const client = interaction.client as Client;
-  let extraLines: string[] = [];
+  const extraLines: string[] = [];
 
   if (changes.timezone) {
     try {
       const stats = await runImleaguesSyncForTeam(client, updated);
-      extraLines.push(
-        `🔄 Synced with the new timezone: ${stats.errors.length} error(s).`
-      );
+      extraLines.push(`🔄 Synced with the new timezone: ${stats.errors.length} error(s).`);
       if (stats.errors.length > 0) {
         extraLines.push(`• ${truncate(stats.errors[0], 200)}`);
       }
@@ -505,7 +479,7 @@ async function handleList(interaction: ChatInputCommandInteraction): Promise<unk
     .setTitle("📅 IMLeagues Tracked Teams")
     .setColor(BRAND_COLOR)
     .setDescription(
-      `Poll interval: every **${pollMinutes} minute(s)**. Showing ${shown.length} of ${teams.length} team(s).`
+      `Poll interval: every **${pollMinutes} minute(s)**. Showing ${shown.length} of ${teams.length} team(s).`,
     );
 
   for (const team of shown) {
@@ -528,7 +502,7 @@ async function handleList(interaction: ChatInputCommandInteraction): Promise<unk
 
     if (nextGame?.startTime) {
       lines.push(
-        `Next: ${discordTimestamp(new Date(nextGame.startTime), "f")} vs ${nextGame.opponent}`
+        `Next: ${discordTimestamp(new Date(nextGame.startTime), "f")} vs ${nextGame.opponent}`,
       );
     }
     if (team.lastSyncAt) {
@@ -578,16 +552,10 @@ async function handleRemove(interaction: ChatInputCommandInteraction): Promise<u
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const fail = (content: string) => interaction.editReply({ content });
   const guildId = interaction.guildId!;
-  const resolved = resolveTrackedTeam(
-    guildId,
-    interaction.options.getString("team", true)
-  );
+  const resolved = resolveTrackedTeam(guildId, interaction.options.getString("team", true));
   if (!resolved.team) return fail(`❌ ${resolved.error}`);
 
-  const result = await removeTrackedTeamAndGames(
-    interaction.client as Client,
-    resolved.team.id
-  );
+  const result = await removeTrackedTeamAndGames(interaction.client as Client, resolved.team.id);
   return interaction.editReply({
     content:
       `🗑️ Stopped tracking **${resolved.team.teamName}** (\`${resolved.team.id}\`).\n` +
@@ -605,7 +573,7 @@ async function handleSearch(interaction: ChatInputCommandInteraction): Promise<u
   const networkId = extractNetworkId(networkRaw);
   if (!networkId) {
     return fail(
-      "❌ Invalid network URL or ID. Use an IMLeagues school URL like `https://www.imleagues.com/spa/intramural/<networkId>/home` or the network ID itself."
+      "❌ Invalid network URL or ID. Use an IMLeagues school URL like `https://www.imleagues.com/spa/intramural/<networkId>/home` or the network ID itself.",
     );
   }
 
@@ -636,11 +604,7 @@ async function handleSearch(interaction: ChatInputCommandInteraction): Promise<u
   const queryTeamId = extractTeamId(query)?.toLowerCase();
   const teams = new Map<string, { name: string; games: Set<string> }>();
 
-  const considerTeam = (
-    teamId: string | undefined,
-    name: string | undefined,
-    gameKey: string
-  ) => {
+  const considerTeam = (teamId: string | undefined, name: string | undefined, gameKey: string) => {
     if (!teamId) return;
     const idLower = teamId.toLowerCase();
     const normalizedName = name?.trim() ?? "";
@@ -658,11 +622,7 @@ async function handleSearch(interaction: ChatInputCommandInteraction): Promise<u
       name: normalizedName && normalizedName !== "TBD" ? normalizedName : "(name TBD)",
       games: new Set<string>(),
     };
-    if (
-      entry.name === "(name TBD)" &&
-      normalizedName &&
-      normalizedName !== "TBD"
-    ) {
+    if (entry.name === "(name TBD)" && normalizedName && normalizedName !== "TBD") {
       entry.name = normalizedName;
     }
     entry.games.add(gameKey);
@@ -677,7 +637,7 @@ async function handleSearch(interaction: ChatInputCommandInteraction): Promise<u
   if (teams.size === 0) {
     return fail(
       `No IMLeagues teams matched \`${query}\` on network \`${networkId}\` between ${startDate} and ${endDate}.\n` +
-        "Try a different query or a wider `start_date`/`end_date` range."
+        "Try a different query or a wider `start_date`/`end_date` range.",
     );
   }
 
@@ -692,7 +652,7 @@ async function handleSearch(interaction: ChatInputCommandInteraction): Promise<u
   const shown = results.slice(0, 25);
   const lines = shown.map(
     (result) =>
-      `• **${truncate(result.name, 80)}** — \`${result.teamId}\` · ${result.count} game(s)`
+      `• **${truncate(result.name, 80)}** — \`${result.teamId}\` · ${result.count} game(s)`,
   );
   if (results.length > shown.length) {
     lines.push(`…and ${results.length - shown.length} more result(s).`);
@@ -704,8 +664,8 @@ async function handleSearch(interaction: ChatInputCommandInteraction): Promise<u
     .setDescription(
       truncate(
         `Network: \`${networkId}\` · Range: \`${startDate}\` → \`${endDate}\`\n\n${lines.join("\n")}`,
-        4000
-      )
+        4000,
+      ),
     );
 
   return interaction.editReply({ embeds: [embed] });
@@ -759,10 +719,7 @@ async function handleResults(interaction: ChatInputCommandInteraction): Promise<
     return fail(`❌ IMLeagues schedule request failed: ${truncate(message, 500)}`);
   }
 
-  const gamesByKey = new Map<
-    string,
-    { block: ParsedScheduleGame; outcome: TeamResultOutcome }
-  >();
+  const gamesByKey = new Map<string, { block: ParsedScheduleGame; outcome: TeamResultOutcome }>();
   for (const block of blocks) {
     const isHome = block.home.teamId === team.teamId;
     const isAway = block.away.teamId === team.teamId;
@@ -771,7 +728,7 @@ async function handleResults(interaction: ChatInputCommandInteraction): Promise<
 
     const completed = Boolean(
       (block.statusText && /(complete|final)/i.test(block.statusText)) ||
-        block.winner !== undefined
+      block.winner !== undefined,
     );
     if (!completed) continue;
     gamesByKey.set(block.externalGameKey, {
@@ -783,7 +740,7 @@ async function handleResults(interaction: ChatInputCommandInteraction): Promise<
   if (gamesByKey.size === 0) {
     return fail(
       `No completed matches found for **${team.teamName}** in the last ${days} day(s) (${startDate} → ${today}).\n` +
-        "Try a larger `days` value."
+        "Try a larger `days` value.",
     );
   }
 
@@ -832,8 +789,8 @@ async function handleResults(interaction: ChatInputCommandInteraction): Promise<
         `Record: **${record.wins}–${record.losses}–${record.ties}** (W–L–T) · Range: \`${startDate}\` → \`${today}\`\n` +
           `Showing ${shown.length} of ${games.length} completed match(es), newest first.\n\n` +
           lines.join("\n"),
-        4000
-      )
+        4000,
+      ),
     )
     .setFooter({ text: `Network: ${team.networkId} · Team: ${team.teamId}` });
 
@@ -870,39 +827,39 @@ export default {
           o
             .setName("network")
             .setDescription("School URL (/spa/intramural/<id>/home) or network ID")
-            .setRequired(true)
+            .setRequired(true),
         )
         .addStringOption((o) =>
           o
             .setName("team")
             .setDescription("Team URL (/spa/team/<teamId>/home) or team ID")
-            .setRequired(true)
+            .setRequired(true),
         )
         .addRoleOption((o) =>
           o
             .setName("role")
             .setDescription("Discord role to ping for this team's announcements and reminders")
-            .setRequired(true)
+            .setRequired(true),
         )
         .addStringOption((o) =>
           o
             .setName("timezone")
             .setDescription("IANA timezone, e.g. America/Chicago or UTC (not CST/CDT)")
-            .setRequired(true)
+            .setRequired(true),
         )
         .addChannelOption((o) =>
           o
             .setName("channel")
             .setDescription("Announcement channel (default: current channel; must be text)")
             .addChannelTypes(ChannelType.GuildText)
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("name")
             .setDescription("Optional display name up to 100 chars (default: team ID/name)")
             .setMaxLength(100)
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
@@ -911,28 +868,28 @@ export default {
             .addChoices(
               { name: "Immediate (post when discovered)", value: "immediate" },
               { name: "Relative (offset before match)", value: "relative" },
-              { name: "Fixed time of day (in team timezone)", value: "fixed" }
+              { name: "Fixed time of day (in team timezone)", value: "fixed" },
             )
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("offset")
             .setDescription("Required for Relative: duration before match (e.g. 90m, 2h, 1d)")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("time")
             .setDescription("Required for Fixed: clock time HH:mm or h:mmam/pm (team tz)")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("close_offset")
             .setDescription("RSVP close duration before match (e.g. 24h, 90m; default: 24h)")
-            .setRequired(false)
-        )
+            .setRequired(false),
+        ),
     )
     .addSubcommand((sub) =>
       sub
@@ -942,33 +899,33 @@ export default {
           o
             .setName("team")
             .setDescription("Tracked team ID (from /imleagues list) or exact team name")
-            .setRequired(true)
+            .setRequired(true),
         )
         .addRoleOption((o) =>
           o
             .setName("role")
             .setDescription("New Discord role to ping for announcements and reminders")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addChannelOption((o) =>
           o
             .setName("channel")
             .setDescription("New announcement text channel")
             .addChannelTypes(ChannelType.GuildText)
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("timezone")
             .setDescription("New IANA timezone, e.g. America/Chicago or UTC")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("name")
             .setDescription("New display name up to 100 chars")
             .setMaxLength(100)
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
@@ -977,39 +934,37 @@ export default {
             .addChoices(
               { name: "Immediate (post when discovered)", value: "immediate" },
               { name: "Relative (offset before match)", value: "relative" },
-              { name: "Fixed time of day (in team timezone)", value: "fixed" }
+              { name: "Fixed time of day (in team timezone)", value: "fixed" },
             )
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("offset")
             .setDescription("Required when timing is Relative: duration e.g. 90m, 2h, 1d")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("time")
             .setDescription("Required when timing is Fixed: HH:mm or h:mmam/pm in team tz")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("close_offset")
             .setDescription("New RSVP close duration before match (e.g. 24h, 90m)")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addBooleanOption((o) =>
           o
             .setName("enabled")
             .setDescription("True to enable automatic tracking, false to disable")
-            .setRequired(false)
-        )
+            .setRequired(false),
+        ),
     )
     .addSubcommand((sub) =>
-      sub
-        .setName("list")
-        .setDescription("List tracked IMLeagues teams and their sync status")
+      sub.setName("list").setDescription("List tracked IMLeagues teams and their sync status"),
     )
     .addSubcommand((sub) =>
       sub
@@ -1019,8 +974,8 @@ export default {
           o
             .setName("team")
             .setDescription("Tracked team ID or exact name (omit to sync all teams)")
-            .setRequired(false)
-        )
+            .setRequired(false),
+        ),
     )
     .addSubcommand((sub) =>
       sub
@@ -1030,8 +985,8 @@ export default {
           o
             .setName("team")
             .setDescription("Tracked team ID (from /imleagues list) or exact team name")
-            .setRequired(true)
-        )
+            .setRequired(true),
+        ),
     )
     .addSubcommand((sub) =>
       sub
@@ -1041,26 +996,26 @@ export default {
           o
             .setName("network")
             .setDescription("School URL (/spa/intramural/<id>/home) or network ID")
-            .setRequired(true)
+            .setRequired(true),
         )
         .addStringOption((o) =>
           o
             .setName("query")
             .setDescription("Team name or team ID fragment (case-insensitive)")
-            .setRequired(true)
+            .setRequired(true),
         )
         .addStringOption((o) =>
           o
             .setName("start_date")
             .setDescription("Start date YYYY-MM-DD (default: 180 days ago)")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("end_date")
             .setDescription("End date YYYY-MM-DD (default: 365 days ahead)")
-            .setRequired(false)
-        )
+            .setRequired(false),
+        ),
     )
     .addSubcommand((sub) =>
       sub
@@ -1070,7 +1025,7 @@ export default {
           o
             .setName("team")
             .setDescription("Tracked team ID (from /imleagues list) or exact team name")
-            .setRequired(true)
+            .setRequired(true),
         )
         .addIntegerOption((o) =>
           o
@@ -1078,7 +1033,7 @@ export default {
             .setDescription("Look back this many days from today (1-730, default: 180)")
             .setMinValue(1)
             .setMaxValue(730)
-            .setRequired(false)
+            .setRequired(false),
         )
         .addIntegerOption((o) =>
           o
@@ -1086,8 +1041,8 @@ export default {
             .setDescription("Max completed matches to show, newest first (1-25, default: 10)")
             .setMinValue(1)
             .setMaxValue(25)
-            .setRequired(false)
-        )
+            .setRequired(false),
+        ),
     )
     .addSubcommand((sub) =>
       sub
@@ -1099,8 +1054,8 @@ export default {
             .setDescription("Whole minutes between 1 and 1440 (default: 15)")
             .setMinValue(1)
             .setMaxValue(1440)
-            .setRequired(true)
-        )
+            .setRequired(true),
+        ),
     ),
 
   async execute(interaction: ChatInputCommandInteraction) {
@@ -1113,8 +1068,7 @@ export default {
 
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       return interaction.reply({
-        content:
-          "❌ You need the **Administrator** permission to use `/imleagues`.",
+        content: "❌ You need the **Administrator** permission to use `/imleagues`.",
         flags: MessageFlags.Ephemeral,
       });
     }

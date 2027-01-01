@@ -69,19 +69,14 @@ export function stripHtml(input: string): string {
 }
 
 function getAttr(tag: string, name: string): string | undefined {
-  const pattern = new RegExp(
-    `\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`,
-    "i"
-  );
+  const pattern = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i");
   const match = pattern.exec(tag);
   if (!match) return undefined;
   return decodeHtml(match[1] ?? match[2] ?? match[3] ?? "").trim();
 }
 
 function getClassTokens(attrsOrTag: string): string[] {
-  const classValue = /\bclass\s*=/i.test(attrsOrTag)
-    ? getAttr(attrsOrTag, "class") ?? ""
-    : "";
+  const classValue = /\bclass\s*=/i.test(attrsOrTag) ? (getAttr(attrsOrTag, "class") ?? "") : "";
   return classValue.split(/\s+/).filter(Boolean);
 }
 
@@ -127,15 +122,13 @@ export function parseUsDateToIso(input?: string): string | undefined {
   ) {
     return undefined;
   }
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(
-    day
-  ).padStart(2, "0")}`;
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(
+    2,
+    "0",
+  )}`;
 }
 
-function findClassElement(
-  html: string,
-  token: string
-): { raw: string; text: string } | undefined {
+function findClassElement(html: string, token: string): { raw: string; text: string } | undefined {
   const openTagPattern = /<([a-z0-9]+)\b([^>]*)>/gi;
   let match: RegExpExecArray | null;
   while ((match = openTagPattern.exec(html)) !== null) {
@@ -145,10 +138,7 @@ function findClassElement(
     const contentStart = match.index + fullTag.length;
     const rest = html.slice(contentStart);
     const closeMatch = new RegExp(`</${tagName}\\s*>`, "i").exec(rest);
-    const rawContent = rest.slice(
-      0,
-      closeMatch ? closeMatch.index : Math.min(rest.length, 2000)
-    );
+    const rawContent = rest.slice(0, closeMatch ? closeMatch.index : Math.min(rest.length, 2000));
     const text = stripHtml(rawContent);
     if (text) return { raw: rawContent, text };
   }
@@ -169,14 +159,14 @@ function parseScoreValue(text?: string): number | undefined {
 
 function extractGameResult(
   block: string,
-  statusCompleted: boolean
+  statusCompleted: boolean,
 ): {
   homeScore?: number;
   awayScore?: number;
   winner?: ParsedGameWinner;
 } {
   const bodyTag = /<div\b[^>]*\bclass\s*=\s*["'][^"']*\biml-game-body\b[^"']*["'][^>]*>/i.exec(
-    block
+    block,
   )?.[0];
   const bodyClasses = bodyTag ? getClassTokens(bodyTag) : [];
   const homeScoreElement = findClassElement(block, "match-team1Score");
@@ -185,11 +175,9 @@ function extractGameResult(
   const awayScore = parseScoreValue(awayScoreElement?.text);
 
   const homeMarkedWin =
-    bodyClasses.includes("left-winner") ||
-    Boolean(homeScoreElement?.raw.includes("match-win"));
+    bodyClasses.includes("left-winner") || Boolean(homeScoreElement?.raw.includes("match-win"));
   const awayMarkedWin =
-    bodyClasses.includes("right-winner") ||
-    Boolean(awayScoreElement?.raw.includes("match-win"));
+    bodyClasses.includes("right-winner") || Boolean(awayScoreElement?.raw.includes("match-win"));
 
   let winner: ParsedGameWinner | undefined;
   if (bodyClasses.includes("both-winner") || (homeMarkedWin && awayMarkedWin)) {
@@ -198,13 +186,8 @@ function extractGameResult(
     winner = "home";
   } else if (awayMarkedWin) {
     winner = "away";
-  } else if (
-    statusCompleted &&
-    homeScore !== undefined &&
-    awayScore !== undefined
-  ) {
-    winner =
-      homeScore > awayScore ? "home" : homeScore < awayScore ? "away" : "tie";
+  } else if (statusCompleted && homeScore !== undefined && awayScore !== undefined) {
+    winner = homeScore > awayScore ? "home" : homeScore < awayScore ? "away" : "tie";
   }
 
   return { homeScore, awayScore, winner };
@@ -276,7 +259,7 @@ function extractBreadcrumb(html: string): {
     const liHtml = liMatch[1];
     const text = cleanOptional(stripHtml(liHtml));
     const anchorMatch = /<a\b([^>]*)>/i.exec(liHtml);
-    const href = anchorMatch ? getAttr(anchorMatch[1], "href") ?? "" : "";
+    const href = anchorMatch ? (getAttr(anchorMatch[1], "href") ?? "") : "";
     const linkMatch = /\/spa\/(sport|league|division)\/([^/]+)\/home/i.exec(href);
     const kind = linkMatch?.[1]?.toLowerCase();
     const id = linkMatch ? decodeURIComponent(linkMatch[2]) : undefined;
@@ -356,9 +339,7 @@ export function parseScheduleHtml(html: string): ParsedScheduleGame[] {
     const facility = cleanOptional(findTextByClassToken(block, "match-facility"));
     const surface = cleanOptional(findTextByClassToken(block, "match-surface"));
     const statusText = cleanOptional(findTextByClassToken(block, "status"));
-    const statusCompleted = Boolean(
-      statusText && /(complete|final)/i.test(statusText)
-    );
+    const statusCompleted = Boolean(statusText && /(complete|final)/i.test(statusText));
     const result = extractGameResult(block, statusCompleted);
 
     games.push({
@@ -383,7 +364,7 @@ export function parseScheduleHtml(html: string): ParsedScheduleGame[] {
 function extractSpanLabel(html: string, id: string): string | undefined {
   const pattern = new RegExp(
     `<([a-z0-9]+)\\b[^>]*\\bid\\s*=\\s*["']${id}["'][^>]*>([\\s\\S]*?)<\\/\\1>`,
-    "i"
+    "i",
   );
   const match = pattern.exec(html);
   if (!match) return undefined;
@@ -404,12 +385,10 @@ export function parseScorecardHtml(html: string): ParsedScorecard {
   if (!html) return { recognized: false };
 
   const recognized =
-    /\bid\s*=\s*["'](?:lblVDate|lblVTime|lblVFacility|lblVSurface|hdnGameStatus)["']/i.test(
-      html
-    );
+    /\bid\s*=\s*["'](?:lblVDate|lblVTime|lblVFacility|lblVSurface|hdnGameStatus)["']/i.test(html);
   const date = parseUsDateToIso(extractSpanLabel(html, "lblVDate"));
   const timeRaw = extractSpanLabel(html, "lblVTime");
-  const time = timeRaw ? parseClockTime(timeRaw) ?? undefined : undefined;
+  const time = timeRaw ? (parseClockTime(timeRaw) ?? undefined) : undefined;
   const facility = cleanOptional(extractSpanLabel(html, "lblVFacility"));
   const surface = cleanOptional(extractSpanLabel(html, "lblVSurface"));
   const status = cleanOptional(extractInputValue(html, "hdnGameStatus"));

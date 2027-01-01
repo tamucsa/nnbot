@@ -12,7 +12,7 @@ function buildOverviewEmbed(): EmbedBuilder {
     .setTitle("📖 Bot Help")
     .setColor(BRAND_COLOR)
     .setDescription(
-      "This bot handles **server verification** and **intramural match RSVPs**.\nUse `/help command:<name>` for details about a specific command."
+      "This bot handles **server verification** and **intramural match RSVPs**.\nUse `/help command:<name>` for details about a specific command.",
     )
     .addFields(
       {
@@ -60,7 +60,7 @@ function buildOverviewEmbed(): EmbedBuilder {
           "**Durations:** combine units like `90m`, `24h`, `1d12h`, or `2w`.\n" +
           "**IMLeagues:** use full school/team URLs or IDs; **timezones:** IANA names like `America/Chicago` or `UTC`.\n" +
           "Use `/help command:imleagues` for every `/imleagues` field format.",
-      }
+      },
     );
 }
 
@@ -68,9 +68,7 @@ function buildMatchEmbed(): EmbedBuilder {
   return new EmbedBuilder()
     .setTitle("📖 `/match` Help")
     .setColor(BRAND_COLOR)
-    .setDescription(
-      "Create and manage intramural match announcements with reaction-based RSVPs."
-    )
+    .setDescription("Create and manage intramural match announcements with reaction-based RSVPs.")
     .addFields(
       {
         name: "/match announce",
@@ -106,7 +104,7 @@ function buildMatchEmbed(): EmbedBuilder {
         value:
           "The bot adds ✅, ❌, and ❓ reactions to every announcement. React with one to respond.\n" +
           "When RSVP collection closes, the bot replaces the embed with the final results.",
-      }
+      },
     );
 }
 
@@ -119,7 +117,7 @@ function buildSetNicknameEmbed(): EmbedBuilder {
         "**Options:** `user` (member to update), `name` (their new name).\n" +
         "The name must be 2–32 characters using letters, spaces, `'` or `-`, and must not contain banned words. " +
         "The configured nickname format is applied automatically.\n\n" +
-        "Requires **Manage Nicknames**."
+        "Requires **Manage Nicknames**.",
     );
 }
 
@@ -137,7 +135,7 @@ function buildConfigEmbed(subject: "config" | "panel"): EmbedBuilder {
             "Requires **Administrator**."
         : "Shows the current server configuration, including verification settings, nickname format, " +
             "banned words, exempt roles, university tag settings, and match reminder settings.\n\n" +
-            "Use `/panel` to change these settings. Requires **Administrator**."
+            "Use `/panel` to change these settings. Requires **Administrator**.",
     );
 }
 
@@ -147,7 +145,7 @@ function buildImleaguesEmbed(): EmbedBuilder {
     .setColor(BRAND_COLOR)
     .setDescription(
       "Automatically track IMLeagues teams, announce newly discovered future games, and keep announcements updated as schedules change.\n\n" +
-        "All `/imleagues` subcommands require **Administrator**."
+        "All `/imleagues` subcommands require **Administrator**.",
     )
     .addFields(
       {
@@ -185,6 +183,7 @@ function buildImleaguesEmbed(): EmbedBuilder {
           "**Time removed/TBD:** cancel any announcement and wait until a time is posted.\n" +
           "**Opponent or location only changed:** edit the existing embed without resetting RSVPs or timers.\n" +
           "**Game removed/cancelled:** delete the announcement and stop its timers.\n" +
+          "**Completed result posted:** send a final Win/Loss/Tie result update with scores when available to the announcement channel, without pinging.\n" +
           "Automated announcements and reminders ping the team role. Reminder toggles/offsets are configured with `/panel`.",
       },
       {
@@ -197,7 +196,7 @@ function buildImleaguesEmbed(): EmbedBuilder {
           "• `search`: `network` = network URL or ID; `query` = case-insensitive team name or team ID fragment; `start_date`/`end_date` = `YYYY-MM-DD` (defaults: 180 days ago to 365 days ahead).",
           "• `poll`: `minutes` = whole number 1–1440 (default `15`).",
         ].join("\n"),
-      }
+      },
     );
 }
 
@@ -232,8 +231,8 @@ export default {
           { name: "imleagues", value: "imleagues" },
           { name: "setnickname", value: "setnickname" },
           { name: "config", value: "config" },
-          { name: "panel", value: "panel" }
-        )
+          { name: "panel", value: "panel" },
+        ),
     ),
 
   async execute(interaction: ChatInputCommandInteraction) {

@@ -42,7 +42,7 @@ export default {
     });
 
     await channel.send(
-      `👋 Welcome <@${member.id}>! Please type your **first and last name** below to gain access to the server.`
+      `👋 Welcome <@${member.id}>! Please type your **first and last name** below to gain access to the server.`,
     );
   },
 };

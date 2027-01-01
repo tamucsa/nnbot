@@ -1,6 +1,11 @@
 import { Events, Message, TextChannel, ChannelType } from "discord.js";
 import { getConfig } from "../utils/guildConfig";
-import { formatNickname, containsBannedWord, isValidName, getUniversityTag } from "../utils/nickname";
+import {
+  formatNickname,
+  containsBannedWord,
+  isValidName,
+  getUniversityTag,
+} from "../utils/nickname";
 
 export default {
   name: Events.MessageCreate,
@@ -29,7 +34,7 @@ export default {
 
     if (!isValidName(input)) {
       const warn = await channel.send(
-        `<@${member.id}> ❌ That doesn't look like a valid name. Please use only letters (e.g. \`John Smith\`).`
+        `<@${member.id}> ❌ That doesn't look like a valid name. Please use only letters (e.g. \`John Smith\`).`,
       );
       setTimeout(() => warn.delete().catch(() => {}), 5000);
       return;
@@ -38,7 +43,7 @@ export default {
     const banned = containsBannedWord(input, config.bannedWords);
     if (banned) {
       const warn = await channel.send(
-        `<@${member.id}> ❌ That name contains a banned word. Please use your real name.`
+        `<@${member.id}> ❌ That name contains a banned word. Please use your real name.`,
       );
       setTimeout(() => warn.delete().catch(() => {}), 5000);
       return;
@@ -57,7 +62,9 @@ export default {
         await member.roles.add(config.verifiedRoleId, "Completed verification");
       }
 
-      await channel.send(`✅ Welcome, **${nickname}**! You now have access to the server. This channel will be deleted in 5 seconds.`);
+      await channel.send(
+        `✅ Welcome, **${nickname}**! You now have access to the server. This channel will be deleted in 5 seconds.`,
+      );
 
       // Log to mod channel
       if (config.modLogChannelId) {
@@ -69,11 +76,10 @@ export default {
       setTimeout(async () => {
         await channel.delete("Verification complete").catch(() => {});
       }, 5000);
-
     } catch (err) {
       console.error(err);
       const warn = await channel.send(
-        `<@${member.id}> ❌ Something went wrong. Please contact a mod.`
+        `<@${member.id}> ❌ Something went wrong. Please contact a mod.`,
       );
       setTimeout(() => warn.delete().catch(() => {}), 5000);
     }

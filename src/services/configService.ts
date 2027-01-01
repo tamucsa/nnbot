@@ -2,9 +2,7 @@ import { getConfig, saveConfig, updateConfig } from "../utils/guildConfig";
 import { GuildConfig } from "../types";
 import { parseDurationMs } from "../utils/time";
 
-export type ConfigResult =
-  | { ok: true; config: GuildConfig }
-  | { ok: false; error: string };
+export type ConfigResult = { ok: true; config: GuildConfig } | { ok: false; error: string };
 
 function ok(guildId: string): ConfigResult {
   return { ok: true, config: getConfig(guildId) };

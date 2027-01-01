@@ -45,7 +45,7 @@ export function createTrackedTeam(team: TrackedTeam): TrackedTeam {
 
 export function updateTrackedTeam(
   id: string,
-  partial: Partial<TrackedTeam>
+  partial: Partial<TrackedTeam>,
 ): TrackedTeam | undefined {
   const teams = listTrackedTeams();
   const index = teams.findIndex((team) => team.id === id);
@@ -88,7 +88,7 @@ export function getTrackedGame(id: string): TrackedGame | undefined {
 
 export function findTrackedGame(
   trackedTeamId: string,
-  externalGameKey: string
+  externalGameKey: string,
 ): TrackedGame | undefined {
   const id = trackedGameId(trackedTeamId, externalGameKey);
   return getTrackedGame(id);
@@ -108,7 +108,7 @@ export function saveTrackedGame(game: TrackedGame): TrackedGame {
 
 export function updateTrackedGame(
   id: string,
-  partial: Partial<TrackedGame>
+  partial: Partial<TrackedGame>,
 ): TrackedGame | undefined {
   const games = listTrackedGames();
   const index = games.findIndex((game) => game.id === id);

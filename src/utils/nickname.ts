@@ -1,6 +1,5 @@
 import { GuildMember } from "discord.js";
 import { getConfig } from "./guildConfig";
-import { GuildConfig } from "../types";
 
 export function formatNickname(name: string, format: string): string {
   return format.replace("{name}", name.trim());
@@ -15,7 +14,7 @@ export function containsBannedWord(name: string, bannedWords: string[]): string 
 }
 
 export function isValidName(name: string): boolean {
-  return /^[a-zA-Z\s'\-]{2,32}$/.test(name.trim());
+  return /^[a-zA-Z\s'-]{2,32}$/.test(name.trim());
 }
 
 export function isExempt(member: GuildMember): boolean {

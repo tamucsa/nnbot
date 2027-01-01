@@ -32,9 +32,7 @@ export function parseDateTime(input: string): Date | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
 
-  const localMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(
-    trimmed
-  );
+  const localMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(trimmed);
   if (localMatch) {
     const year = Number(localMatch[1]);
     const month = Number(localMatch[2]);
@@ -61,7 +59,7 @@ export function parseDateTime(input: string): Date | null {
 
 export function discordTimestamp(
   date: Date,
-  style: "t" | "T" | "d" | "D" | "f" | "F" | "R" = "f"
+  style: "t" | "T" | "d" | "D" | "f" | "F" | "R" = "f",
 ): string {
   return `<t:${Math.floor(date.getTime() / 1000)}:${style}>`;
 }
@@ -146,7 +144,7 @@ function getTimeZoneOffsetMs(date: Date, timeZone: string): number {
     parts.day,
     parts.hour,
     parts.minute,
-    parts.second
+    parts.second,
   );
   const truncated = Math.floor(date.getTime() / 1000) * 1000;
   return localAsUtc - truncated;
@@ -173,11 +171,7 @@ function parseIsoDateParts(dateStr: string): { year: number; month: number; day:
  * Converts a local date ("YYYY-MM-DD") and clock time ("HH:mm") in an IANA
  * timezone into the corresponding UTC Date.
  */
-export function localDateTimeToUtc(
-  dateStr: string,
-  clock: string,
-  timeZone: string
-): Date | null {
+export function localDateTimeToUtc(dateStr: string, clock: string, timeZone: string): Date | null {
   const dateParts = parseIsoDateParts(dateStr);
   const clockMatch = /^(\d{2}):(\d{2})$/.exec(clock.trim());
   if (!dateParts || !clockMatch || !isValidTimeZone(timeZone)) return null;
@@ -186,14 +180,7 @@ export function localDateTimeToUtc(
   const minute = Number(clockMatch[2]);
   if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
 
-  const localAsUtc = Date.UTC(
-    dateParts.year,
-    dateParts.month - 1,
-    dateParts.day,
-    hour,
-    minute,
-    0
-  );
+  const localAsUtc = Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day, hour, minute, 0);
 
   let timestamp = localAsUtc - getTimeZoneOffsetMs(new Date(localAsUtc), timeZone);
   const secondOffset = getTimeZoneOffsetMs(new Date(timestamp), timeZone);
@@ -205,7 +192,7 @@ export function getDateStringInTimeZone(date: Date, timeZone: string): string {
   const parts = getZonedParts(date, timeZone);
   return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(
     2,
-    "0"
+    "0",
   )}`;
 }
 
@@ -223,7 +210,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
 export function nextOccurrenceOfLocalTime(
   clock: string,
   timeZone: string,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): Date | null {
   const normalized = parseClockTime(clock);
   if (!normalized || !isValidTimeZone(timeZone)) return null;
