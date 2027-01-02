@@ -31,7 +31,7 @@ export default {
       interaction.guildId,
       { kind: "main" },
       undefined,
-      interaction.guild
+      interaction.guild,
     );
 
     return interaction.reply({

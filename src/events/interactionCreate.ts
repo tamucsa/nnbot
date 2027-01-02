@@ -12,7 +12,10 @@ export default {
           await handleConfigPanelInteraction(interaction);
         } catch (err) {
           console.error(err);
-          const msg: InteractionReplyOptions = { content: "❌ Something went wrong running that action.", flags: MessageFlags.Ephemeral };
+          const msg: InteractionReplyOptions = {
+            content: "❌ Something went wrong running that action.",
+            flags: MessageFlags.Ephemeral,
+          };
           if (interaction.replied || interaction.deferred) {
             await interaction.followUp(msg);
           } else {
@@ -34,7 +37,10 @@ export default {
       await command.execute(interaction);
     } catch (err) {
       console.error(err);
-      const msg: InteractionReplyOptions = { content: "❌ Something went wrong running that command.", flags: MessageFlags.Ephemeral };
+      const msg: InteractionReplyOptions = {
+        content: "❌ Something went wrong running that command.",
+        flags: MessageFlags.Ephemeral,
+      };
       if (interaction.replied || interaction.deferred) {
         await interaction.followUp(msg);
       } else {

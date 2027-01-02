@@ -8,12 +8,7 @@ import {
   TextChannel,
   User,
 } from "discord.js";
-import {
-  AnnouncementResults,
-  MatchAnnouncement,
-  ReminderKind,
-  RsvpKey,
-} from "../types";
+import { AnnouncementResults, MatchAnnouncement, ReminderKind, RsvpKey } from "../types";
 import { getConfig } from "../utils/guildConfig";
 import { discordTimestamp, parseDurationMs } from "../utils/time";
 import {
@@ -74,7 +69,7 @@ function formatUserList(userIds: string[]): string {
 
 export function buildAnnouncementEmbed(
   announcement: MatchAnnouncement,
-  options: { results?: AnnouncementResults; closeError?: string } = {}
+  options: { results?: AnnouncementResults; closeError?: string } = {},
 ): EmbedBuilder {
   const matchDate = new Date(announcement.matchTime);
   const closeDate = new Date(announcement.closesAt);
@@ -90,7 +85,7 @@ export function buildAnnouncementEmbed(
     .setColor(closeError ? ERROR_COLOR : results ? CLOSED_COLOR : OPEN_COLOR)
     .addFields(
       { name: "Team", value: announcement.teamName, inline: true },
-      { name: "Opponent", value: announcement.opponent, inline: true }
+      { name: "Opponent", value: announcement.opponent, inline: true },
     );
 
   if (announcement.sport) {
@@ -110,7 +105,7 @@ export function buildAnnouncementEmbed(
       name: "RSVP Closes",
       value: `${discordTimestamp(closeDate, "F")} (${discordTimestamp(closeDate, "R")})`,
       inline: false,
-    }
+    },
   );
 
   const legend = "✅ **Available** · ❌ **Unavailable** · ❓ **Maybe**";
@@ -132,15 +127,15 @@ export function buildAnnouncementEmbed(
         name: `${RSVP_EMOJIS.maybe} Maybe (${results.maybe.length})`,
         value: formatUserList(results.maybe),
         inline: false,
-      }
+      },
     );
   } else if (closeError) {
     embed.setDescription(
-      `⚠️ RSVP collection closed, but reactions could not be read: ${closeError}`
+      `⚠️ RSVP collection closed, but reactions could not be read: ${closeError}`,
     );
   } else {
     embed.setDescription(
-      `${legend}\n\nReact below to let us know if you can play. RSVPs close ${discordTimestamp(closeDate, "R")}.`
+      `${legend}\n\nReact below to let us know if you can play. RSVPs close ${discordTimestamp(closeDate, "R")}.`,
     );
   }
 
@@ -152,9 +147,7 @@ async function fetchAllReactionUsers(reaction: MessageReaction): Promise<User[]>
   let after: string | undefined;
 
   while (true) {
-    const batch = await reaction.users.fetch(
-      after ? { limit: 100, after } : { limit: 100 }
-    );
+    const batch = await reaction.users.fetch(after ? { limit: 100, after } : { limit: 100 });
 
     for (const [id, user] of batch) {
       users.set(id, user);
@@ -182,9 +175,7 @@ export async function collectRsvpResults(message: Message): Promise<Announcement
     if (!reaction) continue;
 
     const users = await fetchAllReactionUsers(reaction);
-    results[key] = [
-      ...new Set(users.filter((user) => !user.bot).map((user) => user.id)),
-    ];
+    results[key] = [...new Set(users.filter((user) => !user.bot).map((user) => user.id))];
   }
 
   return results;
@@ -262,7 +253,7 @@ function scheduleNext(client: Client, id: string): void {
 
 async function buildRoleMention(
   guild: TextChannel["guild"],
-  roleId?: string
+  roleId?: string,
 ): Promise<{ mention: string; allowedMentions: MessageMentionOptions }> {
   if (!roleId) return { mention: "", allowedMentions: {} };
 
@@ -271,9 +262,7 @@ async function buildRoleMention(
     return { mention: "@everyone", allowedMentions: { parse: ["everyone"] } };
   }
 
-  const role =
-    guild.roles.cache.get(roleId) ??
-    (await guild.roles.fetch(roleId).catch(() => null));
+  const role = guild.roles.cache.get(roleId) ?? (await guild.roles.fetch(roleId).catch(() => null));
   if (!role) return { mention: "", allowedMentions: {} };
 
   // Mention by ID so any role name (including names starting with @) works.
@@ -283,7 +272,7 @@ async function buildRoleMention(
 async function sendReminder(
   client: Client,
   announcement: MatchAnnouncement,
-  kind: ReminderKind
+  kind: ReminderKind,
 ): Promise<void> {
   const config = getConfig(announcement.guildId);
 
@@ -320,19 +309,14 @@ async function sendReminder(
     const closeDate = new Date(announcement.closesAt);
     content = `⏰ **RSVP reminder:** RSVPs for ${teamMatch} close ${discordTimestamp(
       closeDate,
-      "R"
-    )} (${discordTimestamp(
-      closeDate,
-      "F"
-    )}). React below if you haven't yet!`;
+      "R",
+    )} (${discordTimestamp(closeDate, "F")}). React below if you haven't yet!`;
   } else {
     const matchDate = new Date(announcement.matchTime);
-    const location = announcement.location
-      ? ` at **${announcement.location}**`
-      : "";
+    const location = announcement.location ? ` at **${announcement.location}**` : "";
     content = `⏰ **Match reminder:** ${teamMatch} starts ${discordTimestamp(
       matchDate,
-      "R"
+      "R",
     )} (${discordTimestamp(matchDate, "F")})${location}.`;
   }
 
@@ -345,16 +329,14 @@ async function sendReminder(
 async function handleEvent(
   client: Client,
   announcement: MatchAnnouncement,
-  event: SchedulerEvent
+  event: SchedulerEvent,
 ): Promise<void> {
   if (event.kind === "close") {
     await closeAnnouncement(client, announcement.id);
     return;
   }
 
-  const handled = [
-    ...new Set([...(announcement.handledReminders ?? []), event.kind]),
-  ];
+  const handled = [...new Set([...(announcement.handledReminders ?? []), event.kind])];
   updateAnnouncement(announcement.id, { handledReminders: handled });
 
   try {
@@ -362,7 +344,7 @@ async function handleEvent(
   } catch (err) {
     console.error(
       `Failed to send ${event.kind} reminder for announcement ${announcement.id}:`,
-      err
+      err,
     );
   }
 }
@@ -405,7 +387,7 @@ export interface PostAnnouncementInput {
 }
 
 export async function postMatchAnnouncement(
-  input: PostAnnouncementInput
+  input: PostAnnouncementInput,
 ): Promise<MatchAnnouncement> {
   const draft: MatchAnnouncement = {
     id: "",
@@ -448,10 +430,7 @@ export async function postMatchAnnouncement(
     try {
       await message.react(emoji);
     } catch (err) {
-      console.error(
-        `Failed to add reaction ${emoji} to announcement ${message.id}:`,
-        err
-      );
+      console.error(`Failed to add reaction ${emoji} to announcement ${message.id}:`, err);
     }
   }
 
@@ -466,10 +445,7 @@ export async function postMatchAnnouncement(
   return announcement;
 }
 
-async function performClose(
-  client: Client,
-  id: string
-): Promise<MatchAnnouncement | null> {
+async function performClose(client: Client, id: string): Promise<MatchAnnouncement | null> {
   const current = getAnnouncement(id);
   if (!current || current.status !== "open") return current ?? null;
 
@@ -490,11 +466,9 @@ async function performClose(
     });
     if (!updated) throw new Error("Announcement record no longer exists.");
 
-    await message
-      .edit({ embeds: [buildAnnouncementEmbed(updated, { results })] })
-      .catch((err) => {
-        console.error(`Failed to update match announcement ${id}:`, err);
-      });
+    await message.edit({ embeds: [buildAnnouncementEmbed(updated, { results })] }).catch((err) => {
+      console.error(`Failed to update match announcement ${id}:`, err);
+    });
 
     return updated;
   } catch (err) {
@@ -510,10 +484,7 @@ async function performClose(
   }
 }
 
-export function closeAnnouncement(
-  client: Client,
-  id: string
-): Promise<MatchAnnouncement | null> {
+export function closeAnnouncement(client: Client, id: string): Promise<MatchAnnouncement | null> {
   const inFlight = closing.get(id);
   if (inFlight) return inFlight;
 
@@ -521,14 +492,14 @@ export function closeAnnouncement(
   closing.set(id, promise);
   promise.then(
     () => closing.delete(id),
-    () => closing.delete(id)
+    () => closing.delete(id),
   );
   return promise;
 }
 
 export async function cancelAnnouncement(
   client: Client,
-  id: string
+  id: string,
 ): Promise<MatchAnnouncement | null> {
   const current = getAnnouncement(id);
   if (!current || current.status === "cancelled") return current ?? null;
@@ -558,7 +529,7 @@ export async function cancelAnnouncement(
 export async function updateAnnouncementDetails(
   client: Client,
   id: string,
-  updates: Partial<Pick<MatchAnnouncement, "teamName" | "opponent" | "sport" | "location">>
+  updates: Partial<Pick<MatchAnnouncement, "teamName" | "opponent" | "sport" | "location">>,
 ): Promise<MatchAnnouncement | null> {
   const current = getAnnouncement(id);
   if (!current || current.status === "cancelled") return current ?? null;
@@ -592,9 +563,7 @@ export function removeAnnouncementRecords(ids: string[]): number {
 }
 
 export function restoreOpenAnnouncements(client: Client): void {
-  const active = listAnnouncements().filter(
-    (announcement) => announcement.status !== "cancelled"
-  );
+  const active = listAnnouncements().filter((announcement) => announcement.status !== "cancelled");
 
   for (const announcement of active) {
     scheduleNext(client, announcement.id);

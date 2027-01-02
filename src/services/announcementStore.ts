@@ -31,9 +31,7 @@ export function getAnnouncement(id: string): MatchAnnouncement | undefined {
   return readAll().find((announcement) => announcement.id === id);
 }
 
-export function createAnnouncement(
-  announcement: MatchAnnouncement
-): MatchAnnouncement {
+export function createAnnouncement(announcement: MatchAnnouncement): MatchAnnouncement {
   const all = readAll();
   all.push(announcement);
   writeAll(all);
@@ -42,7 +40,7 @@ export function createAnnouncement(
 
 export function updateAnnouncement(
   id: string,
-  partial: Partial<MatchAnnouncement>
+  partial: Partial<MatchAnnouncement>,
 ): MatchAnnouncement | undefined {
   const all = readAll();
   const index = all.findIndex((announcement) => announcement.id === id);

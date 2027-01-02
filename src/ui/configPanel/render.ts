@@ -69,9 +69,7 @@ function formatCurrentValue(config: GuildConfig, field: ConfigFieldKey): string 
     case "nicknameFormat":
       return `\`${config.nicknameFormat}\``;
     case "universityRolePattern":
-      return config.universityRolePattern
-        ? `\`${config.universityRolePattern}\``
-        : "❌ Not set";
+      return config.universityRolePattern ? `\`${config.universityRolePattern}\`` : "❌ Not set";
     case "universityRoleEnabled":
       return config.universityRoleEnabled ? "✅ Enabled" : "❌ Disabled";
     case "exemptRoleIds":
@@ -87,18 +85,18 @@ function formatCurrentValue(config: GuildConfig, field: ConfigFieldKey): string 
     case "matchPreMatchReminderOffset":
       return `\`${config.matchPreMatchReminderOffset}\``;
     case "matchReminderRoleId":
-      return config.matchReminderRoleId
-        ? formatRole(config.matchReminderRoleId)
-        : "None (no ping)";
+      return config.matchReminderRoleId ? formatRole(config.matchReminderRoleId) : "None (no ping)";
   }
 }
 
-function backButton(destination: "main" | PanelSection = "main"): ActionRowBuilder<MessageActionRowComponentBuilder> {
+function backButton(
+  destination: "main" | PanelSection = "main",
+): ActionRowBuilder<MessageActionRowComponentBuilder> {
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(panelId("nav", destination))
       .setLabel("Back")
-      .setStyle(ButtonStyle.Secondary)
+      .setStyle(ButtonStyle.Secondary),
   );
 }
 
@@ -130,17 +128,15 @@ function verificationFields(config: GuildConfig) {
         config.exemptRoleIds.length
           ? config.exemptRoleIds.map((r) => `<@&${r}>`).join(", ")
           : "None",
-        1024
+        1024,
       ),
       inline: true,
     },
     {
       name: "Banned Words",
       value: truncate(
-        config.bannedWords.length
-          ? config.bannedWords.map((w) => `\`${w}\``).join(", ")
-          : "None",
-        1024
+        config.bannedWords.length ? config.bannedWords.map((w) => `\`${w}\``).join(", ") : "None",
+        1024,
       ),
     },
     {
@@ -171,9 +167,7 @@ function matchFields(config: GuildConfig) {
     },
     {
       name: "Reminder Ping Role",
-      value: config.matchReminderRoleId
-        ? `<@&${config.matchReminderRoleId}>`
-        : "None (no ping)",
+      value: config.matchReminderRoleId ? `<@&${config.matchReminderRoleId}>` : "None (no ping)",
       inline: true,
     },
     {
@@ -191,29 +185,26 @@ function sectionFields(config: GuildConfig, section: PanelSection) {
 function buildConfigEmbed(
   config: GuildConfig,
   note?: PanelNote,
-  description?: string
+  description?: string,
 ): EmbedBuilder {
   return new EmbedBuilder()
     .setTitle("⚙️ Server Config")
     .setColor(noteColor(note))
     .setDescription(description ? `${notePrefix(note)}${description}` : null)
-    .addFields([
-      ...verificationFields(config),
-      ...matchFields(config),
-    ]);
+    .addFields([...verificationFields(config), ...matchFields(config)]);
 }
 
 function buildSectionEmbed(
   config: GuildConfig,
   section: PanelSection,
-  note?: PanelNote
+  note?: PanelNote,
 ): EmbedBuilder {
   const meta = SECTION_META[section];
   return new EmbedBuilder()
     .setTitle(`⚙️ ${meta.emoji} ${meta.label}`)
     .setColor(noteColor(note))
     .setDescription(
-      `${notePrefix(note)}${meta.description}\n\nSelect a setting below to edit it. Changes apply immediately.`
+      `${notePrefix(note)}${meta.description}\n\nSelect a setting below to edit it. Changes apply immediately.`,
     )
     .addFields(sectionFields(config, section));
 }
@@ -221,21 +212,16 @@ function buildSectionEmbed(
 export function renderConfigSummary(guildId: string): { embeds: EmbedBuilder[] } {
   const config = getConfig(guildId);
   return {
-    embeds: [
-      buildConfigEmbed(config, undefined, "Current configuration for this server."),
-    ],
+    embeds: [buildConfigEmbed(config, undefined, "Current configuration for this server.")],
   };
 }
 
-function renderMain(
-  _config: GuildConfig,
-  note?: PanelNote
-): PanelPayload {
+function renderMain(_config: GuildConfig, note?: PanelNote): PanelPayload {
   const embed = new EmbedBuilder()
     .setTitle("⚙️ Server Config")
     .setColor(noteColor(note))
     .setDescription(
-      `${notePrefix(note)}Choose a category below to configure. Changes apply immediately.`
+      `${notePrefix(note)}Choose a category below to configure. Changes apply immediately.`,
     )
     .addFields(
       {
@@ -247,7 +233,7 @@ function renderMain(
         name: `${SECTION_META.matches.emoji} ${SECTION_META.matches.label}`,
         value: SECTION_META.matches.description,
         inline: false,
-      }
+      },
     );
 
   const verificationButton = new ButtonBuilder()
@@ -268,18 +254,14 @@ function renderMain(
     components: [
       new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
         verificationButton,
-        matchesButton
+        matchesButton,
       ),
       new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(resetButton),
     ],
   };
 }
 
-function renderSection(
-  config: GuildConfig,
-  section: PanelSection,
-  note?: PanelNote
-): PanelPayload {
+function renderSection(config: GuildConfig, section: PanelSection, note?: PanelNote): PanelPayload {
   const meta = SECTION_META[section];
   const embed = buildSectionEmbed(config, section, note);
 
@@ -287,7 +269,7 @@ function renderSection(
     new StringSelectMenuOptionBuilder()
       .setLabel(field.label)
       .setDescription(field.description)
-      .setValue(field.key)
+      .setValue(field.key),
   );
 
   if (section === "verification") {
@@ -295,7 +277,7 @@ function renderSection(
       new StringSelectMenuOptionBuilder()
         .setLabel(BANNED_WORDS_OPTION.label)
         .setDescription(BANNED_WORDS_OPTION.description)
-        .setValue(BANNED_WORDS_OPTION.key)
+        .setValue(BANNED_WORDS_OPTION.key),
     );
   }
 
@@ -317,7 +299,7 @@ function renderEdit(
   config: GuildConfig,
   field: ConfigFieldKey,
   note: PanelNote | undefined,
-  guild?: Guild
+  guild?: Guild,
 ): PanelPayload {
   const meta = getFieldMeta(field);
   const embed = new EmbedBuilder()
@@ -326,26 +308,22 @@ function renderEdit(
     .setDescription(
       truncate(
         `${notePrefix(note)}${meta.description}\n\n**Current:** ${formatCurrentValue(config, field)}`,
-        4096
-      )
+        4096,
+      ),
     );
 
   const components: ActionRowBuilder<MessageActionRowComponentBuilder>[] = [];
 
   if (field === "verificationCategoryId" || field === "modLogChannelId") {
     const currentId =
-      field === "verificationCategoryId"
-        ? config.verificationCategoryId
-        : config.modLogChannelId;
+      field === "verificationCategoryId" ? config.verificationCategoryId : config.modLogChannelId;
     const channelType =
       field === "verificationCategoryId" ? ChannelType.GuildCategory : ChannelType.GuildText;
 
     const select = new ChannelSelectMenuBuilder()
       .setCustomId(panelId("apply", field))
       .setPlaceholder(
-        field === "verificationCategoryId"
-          ? "Select a category"
-          : "Select a text channel"
+        field === "verificationCategoryId" ? "Select a category" : "Select a text channel",
       )
       .addChannelTypes(channelType)
       .setMinValues(1)
@@ -355,9 +333,7 @@ function renderEdit(
       select.addDefaultChannels(currentId);
     }
 
-    components.push(
-      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)
-    );
+    components.push(new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select));
   } else if (
     field === "verifiedRoleId" ||
     field === "exemptRoleIds" ||
@@ -372,7 +348,7 @@ function renderEdit(
           ? "Select exempt roles (optional)"
           : field === "matchReminderRoleId"
             ? "Select a role to ping on reminders (optional)"
-            : "Select the verified role"
+            : "Select the verified role",
       )
       .setMinValues(optional ? 0 : 1)
       .setMaxValues(multi ? 25 : 1);
@@ -386,14 +362,10 @@ function renderEdit(
         : config.verifiedRoleId
           ? [config.verifiedRoleId]
           : [];
-    const validIds = guild
-      ? currentIds.filter((id) => guild.roles.cache.has(id))
-      : currentIds;
+    const validIds = guild ? currentIds.filter((id) => guild.roles.cache.has(id)) : currentIds;
     if (validIds.length) select.addDefaultRoles(...validIds.slice(0, 25));
 
-    components.push(
-      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)
-    );
+    components.push(new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select));
   } else if (
     field === "universityRoleEnabled" ||
     field === "matchPreCloseReminderEnabled" ||
@@ -421,16 +393,14 @@ function renderEdit(
       .setCustomId(panelId("toggle", field))
       .setLabel(toggleLabel)
       .setStyle(enabled ? ButtonStyle.Danger : ButtonStyle.Success);
-    components.push(
-      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(toggle)
-    );
+    components.push(new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(toggle));
   } else if (MODAL_FIELDS.includes(field)) {
     const editButton = new ButtonBuilder()
       .setCustomId(panelId("modal", field))
       .setLabel(`Edit ${meta.label}`)
       .setStyle(ButtonStyle.Primary);
     components.push(
-      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(editButton)
+      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(editButton),
     );
   }
 
@@ -438,10 +408,7 @@ function renderEdit(
   return { embeds: [embed], components };
 }
 
-function renderBannedWords(
-  config: GuildConfig,
-  note?: PanelNote
-): PanelPayload {
+function renderBannedWords(config: GuildConfig, note?: PanelNote): PanelPayload {
   const list = config.bannedWords.length
     ? config.bannedWords.map((w) => `\`${w}\``).join(", ")
     : "No banned words set.";
@@ -454,17 +421,19 @@ function renderBannedWords(
   const components: ActionRowBuilder<MessageActionRowComponentBuilder>[] = [];
 
   if (config.bannedWords.length) {
-    const options = config.bannedWords.slice(0, 25).map((word) =>
-      new StringSelectMenuOptionBuilder()
-        .setLabel(word.slice(0, 100) || "(empty)")
-        .setValue(word.slice(0, 100))
-    );
+    const options = config.bannedWords
+      .slice(0, 25)
+      .map((word) =>
+        new StringSelectMenuOptionBuilder()
+          .setLabel(word.slice(0, 100) || "(empty)")
+          .setValue(word.slice(0, 100)),
+      );
     const removeMenu = new StringSelectMenuBuilder()
       .setCustomId(panelId("bannedwords", "remove"))
       .setPlaceholder("Select a word to remove")
       .addOptions(options);
     components.push(
-      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(removeMenu)
+      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(removeMenu),
     );
   }
 
@@ -479,8 +448,8 @@ function renderBannedWords(
       new ButtonBuilder()
         .setCustomId(panelId("nav", "verification"))
         .setLabel("Back")
-        .setStyle(ButtonStyle.Secondary)
-    )
+        .setStyle(ButtonStyle.Secondary),
+    ),
   );
 
   return { embeds: [embed], components };
@@ -491,7 +460,7 @@ function renderReset(note?: PanelNote): PanelPayload {
     .setTitle("⚠️ Reset Server Config")
     .setColor(note ? noteColor(note) : ERROR_COLOR)
     .setDescription(
-      `${notePrefix(note)}This will reset **all** configuration for this server to the defaults. This cannot be undone.`
+      `${notePrefix(note)}This will reset **all** configuration for this server to the defaults. This cannot be undone.`,
     );
 
   const confirm = new ButtonBuilder()
@@ -515,7 +484,7 @@ export function renderConfigPanel(
   guildId: string,
   view: PanelView = { kind: "main" },
   note?: PanelNote,
-  guild?: Guild
+  guild?: Guild,
 ): PanelPayload {
   const config = getConfig(guildId);
 

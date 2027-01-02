@@ -40,9 +40,7 @@ async function handleList(interaction: ChatInputCommandInteraction): Promise<voi
   const embed = new EmbedBuilder()
     .setTitle("📋 Match Announcements")
     .setColor(0x5865f2)
-    .setDescription(
-      `Showing ${shown.length} of ${filtered.length} announcement(s).`
-    );
+    .setDescription(`Showing ${shown.length} of ${filtered.length} announcement(s).`);
 
   for (const announcement of shown) {
     const closeDate = new Date(announcement.closesAt);
@@ -53,7 +51,7 @@ async function handleList(interaction: ChatInputCommandInteraction): Promise<voi
       name: `${announcement.teamName} vs ${announcement.opponent} — ${announcement.status}`,
       value: `ID: \`${announcement.id}\`\nRSVP closes: ${discordTimestamp(
         closeDate,
-        "R"
+        "R",
       )}\nResults: ${results}`,
     });
   }
@@ -66,14 +64,13 @@ async function handleClear(interaction: ChatInputCommandInteraction): Promise<vo
 
   const status = interaction.options.getString("status") ?? "finished";
   const all = listAnnouncements().filter(
-    (announcement) => announcement.guildId === interaction.guildId
+    (announcement) => announcement.guildId === interaction.guildId,
   );
   const openCount = all.filter((announcement) => announcement.status === "open").length;
   const targets =
     status === "finished"
       ? all.filter(
-          (announcement) =>
-            announcement.status === "closed" || announcement.status === "cancelled"
+          (announcement) => announcement.status === "closed" || announcement.status === "cancelled",
         )
       : all.filter((announcement) => announcement.status === status);
 
@@ -101,7 +98,9 @@ async function handleClear(interaction: ChatInputCommandInteraction): Promise<vo
   if (openCount > 0) {
     lines.push(`• ${openCount} open announcement(s) were preserved.`);
   }
-  lines.push("• Stored records and their timers were removed; Discord messages were left in place.");
+  lines.push(
+    "• Stored records and their timers were removed; Discord messages were left in place.",
+  );
 
   await interaction.editReply({ content: lines.join("\n") });
 }
@@ -180,66 +179,58 @@ export default {
         .setName("announce")
         .setDescription("Post a match announcement and start collecting RSVPs")
         .addStringOption((o) =>
-          o
-            .setName("team")
-            .setDescription("Your team name")
-            .setRequired(true)
-            .setMaxLength(100)
+          o.setName("team").setDescription("Your team name").setRequired(true).setMaxLength(100),
         )
         .addStringOption((o) =>
           o
             .setName("opponent")
             .setDescription("Opponent team name")
             .setRequired(true)
-            .setMaxLength(100)
+            .setMaxLength(100),
         )
         .addStringOption((o) =>
           o
             .setName("match_time")
-            .setDescription(
-              "Match date/time (ISO 8601 or YYYY-MM-DD HH:mm, server local time)"
-            )
-            .setRequired(true)
+            .setDescription("Match date/time (ISO 8601 or YYYY-MM-DD HH:mm, server local time)")
+            .setRequired(true),
         )
         .addStringOption((o) =>
           o
             .setName("closes_in")
-            .setDescription(
-              "Close RSVPs after a duration, e.g. 90m, 24h, 2d (default: 24h)"
-            )
-            .setRequired(false)
+            .setDescription("Close RSVPs after a duration, e.g. 90m, 24h, 2d (default: 24h)")
+            .setRequired(false),
         )
         .addStringOption((o) =>
           o
             .setName("closes_at")
             .setDescription(
-              "Close RSVPs at a date/time (ISO 8601 or YYYY-MM-DD HH:mm, server local time)"
+              "Close RSVPs at a date/time (ISO 8601 or YYYY-MM-DD HH:mm, server local time)",
             )
-            .setRequired(false)
+            .setRequired(false),
         )
         .addStringOption((o) =>
-          o.setName("sport").setDescription("Sport").setRequired(false).setMaxLength(100)
+          o.setName("sport").setDescription("Sport").setRequired(false).setMaxLength(100),
         )
         .addStringOption((o) =>
           o
             .setName("location")
             .setDescription("Location or field")
             .setRequired(false)
-            .setMaxLength(100)
+            .setMaxLength(100),
         )
         .addRoleOption((o) =>
           o
             .setName("ping_role")
             .setDescription("Role to ping on reminders (overrides the configured role)")
-            .setRequired(false)
+            .setRequired(false),
         )
         .addChannelOption((o) =>
           o
             .setName("channel")
             .setDescription("Channel to post in (defaults to the current channel)")
             .addChannelTypes(ChannelType.GuildText)
-            .setRequired(false)
-        )
+            .setRequired(false),
+        ),
     )
     .addSubcommand((sub) =>
       sub
@@ -254,9 +245,9 @@ export default {
               { name: "All", value: "all" },
               { name: "Open", value: "open" },
               { name: "Closed", value: "closed" },
-              { name: "Cancelled", value: "cancelled" }
-            )
-        )
+              { name: "Cancelled", value: "cancelled" },
+            ),
+        ),
     )
     .addSubcommand((sub) =>
       sub
@@ -270,31 +261,25 @@ export default {
             .addChoices(
               { name: "Closed and cancelled", value: "finished" },
               { name: "Closed", value: "closed" },
-              { name: "Cancelled", value: "cancelled" }
-            )
-        )
+              { name: "Cancelled", value: "cancelled" },
+            ),
+        ),
     )
     .addSubcommand((sub) =>
       sub
         .setName("close")
         .setDescription("Immediately collect reactions and close an announcement")
         .addStringOption((o) =>
-          o
-            .setName("id")
-            .setDescription("Announcement/message ID")
-            .setRequired(true)
-        )
+          o.setName("id").setDescription("Announcement/message ID").setRequired(true),
+        ),
     )
     .addSubcommand((sub) =>
       sub
         .setName("cancel")
         .setDescription("Cancel an announcement, stop its timers, and delete its message")
         .addStringOption((o) =>
-          o
-            .setName("id")
-            .setDescription("Announcement/message ID")
-            .setRequired(true)
-        )
+          o.setName("id").setDescription("Announcement/message ID").setRequired(true),
+        ),
     ),
 
   async execute(interaction: ChatInputCommandInteraction) {
@@ -310,8 +295,7 @@ export default {
     if (ADMIN_ONLY_SUBCOMMANDS.has(subcommand)) {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
         return interaction.reply({
-          content:
-            "❌ You need the **Administrator** permission to use that subcommand.",
+          content: "❌ You need the **Administrator** permission to use that subcommand.",
           flags: MessageFlags.Ephemeral,
         });
       }
@@ -336,7 +320,7 @@ export default {
     const matchTime = parseDateTime(matchTimeRaw);
     if (!matchTime) {
       return fail(
-        "❌ Invalid `match_time`. Use ISO 8601 or `YYYY-MM-DD HH:mm` (server local time)."
+        "❌ Invalid `match_time`. Use ISO 8601 or `YYYY-MM-DD HH:mm` (server local time).",
       );
     }
     if (matchTime.getTime() <= Date.now()) {
@@ -354,7 +338,7 @@ export default {
       const parsed = parseDateTime(closesAtRaw);
       if (!parsed) {
         return fail(
-          "❌ Invalid `closes_at`. Use ISO 8601 or `YYYY-MM-DD HH:mm` (server local time)."
+          "❌ Invalid `closes_at`. Use ISO 8601 or `YYYY-MM-DD HH:mm` (server local time).",
         );
       }
       closesAt = parsed;
@@ -363,7 +347,7 @@ export default {
       const durationMs = parseDurationMs(durationRaw);
       if (!durationMs) {
         return fail(
-          "❌ Invalid `closes_in`. Use a duration with units, e.g. `90m`, `24h`, or `2d`."
+          "❌ Invalid `closes_in`. Use a duration with units, e.g. `90m`, `24h`, or `2d`.",
         );
       }
       closesAt = new Date(Date.now() + durationMs);
@@ -394,7 +378,7 @@ export default {
       ];
       if (!permissions?.has(required)) {
         return fail(
-          "❌ I need Send Messages, Embed Links, Add Reactions, and Read Message History permissions in that channel."
+          "❌ I need Send Messages, Embed Links, Add Reactions, and Read Message History permissions in that channel.",
         );
       }
     }
@@ -421,7 +405,7 @@ export default {
       return interaction.editReply({
         content: `✅ Match announcement posted: ${link}\n⏰ RSVPs close ${discordTimestamp(
           closesAt,
-          "F"
+          "F",
         )} (${discordTimestamp(closesAt, "R")}).\n📋 ID: \`${announcement.id}\``,
       });
     } catch (err) {

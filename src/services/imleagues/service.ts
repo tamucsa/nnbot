@@ -1,4 +1,4 @@
-import { ChannelType, Client, TextChannel } from "discord.js";
+import { ChannelType, Client, EmbedBuilder, TextChannel } from "discord.js";
 import { TrackedGame, TrackedTeam } from "../../types";
 import { getConfig } from "../../utils/guildConfig";
 import {
@@ -54,6 +54,9 @@ interface GameSnapshot {
   surface?: string;
   location?: string;
   scorecardStatus?: string;
+  homeScore?: number;
+  awayScore?: number;
+  winner?: "home" | "away" | "tie";
 }
 
 export interface ImleaguesSyncStats {
@@ -78,6 +81,7 @@ let syncInFlight: Promise<ImleaguesSyncStats> | null = null;
 const teamSyncInFlight = new Map<string, Promise<ImleaguesSyncStats>>();
 let flushInFlight: Promise<FlushResult> | null = null;
 const processingGameIds = new Set<string>();
+const processingResultGameIds = new Set<string>();
 
 let schedulerStarted = false;
 let schedulerClient: Client | undefined;
@@ -92,8 +96,8 @@ function cleanText(value?: string): string | undefined {
 }
 
 function composeLocation(facility?: string, surface?: string): string | undefined {
-  const parts = [cleanText(facility), cleanText(surface)].filter(
-    (part): part is string => Boolean(part)
+  const parts = [cleanText(facility), cleanText(surface)].filter((part): part is string =>
+    Boolean(part),
   );
   if (parts.length === 0) return undefined;
   return [...new Set(parts)].join(", ");
@@ -106,7 +110,7 @@ function closeOffsetMs(team: TrackedTeam): number {
 export function computeAnnounceAt(
   team: TrackedTeam,
   startTime: Date,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): Date | undefined {
   const matchMs = startTime.getTime();
   if (!Number.isFinite(matchMs) || matchMs <= now.getTime()) return undefined;
@@ -123,12 +127,7 @@ export function computeAnnounceAt(
 
   if (team.announcementMode === "fixed" && team.announcementTime) {
     const next = nextOccurrenceOfLocalTime(team.announcementTime, team.timezone, now);
-    if (
-      next &&
-      next.getTime() > nowMs &&
-      next.getTime() < matchMs &&
-      next.getTime() < closesMs
-    ) {
+    if (next && next.getTime() > nowMs && next.getTime() < matchMs && next.getTime() < closesMs) {
       return next;
     }
     return new Date(nowMs);
@@ -149,14 +148,15 @@ function buildSnapshot(
   team: TrackedTeam,
   block: ParsedScheduleGame,
   details: ParsedScorecard | null,
-  existing?: TrackedGame
+  existing?: TrackedGame,
 ): GameSnapshot {
   const trackedIsHome = block.home.teamId === team.teamId;
   const trackedIsAway = block.away.teamId === team.teamId;
   const isHome = trackedIsHome ? true : trackedIsAway ? false : existing?.isHome;
   const otherTeam = trackedIsHome ? block.away : trackedIsAway ? block.home : undefined;
   const opponent =
-    cleanText(otherTeam?.name) ?? (trackedIsHome || trackedIsAway ? "TBD" : existing?.opponent ?? "TBD");
+    cleanText(otherTeam?.name) ??
+    (trackedIsHome || trackedIsAway ? "TBD" : (existing?.opponent ?? "TBD"));
 
   const homeTeamName = cleanText(block.home.name) ?? existing?.homeTeamName ?? "TBD";
   const awayTeamName = cleanText(block.away.name) ?? existing?.awayTeamName ?? "TBD";
@@ -195,9 +195,10 @@ function buildSnapshot(
     surface,
     location,
     scorecardStatus:
-      cleanText(details?.status) ??
-      cleanText(block.statusText) ??
-      existing?.scorecardStatus,
+      cleanText(details?.status) ?? cleanText(block.statusText) ?? existing?.scorecardStatus,
+    homeScore: block.homeScore ?? existing?.homeScore,
+    awayScore: block.awayScore ?? existing?.awayScore,
+    winner: block.winner ?? existing?.winner,
   };
 }
 
@@ -218,6 +219,9 @@ function snapshotUpdate(snapshot: GameSnapshot, now: Date): Partial<TrackedGame>
     surface: snapshot.surface,
     location: snapshot.location,
     scorecardStatus: snapshot.scorecardStatus,
+    homeScore: snapshot.homeScore,
+    awayScore: snapshot.awayScore,
+    winner: snapshot.winner,
     lastSeenAt: now.toISOString(),
   };
 }
@@ -233,7 +237,7 @@ function metadataChanged(game: TrackedGame, snapshot: GameSnapshot): boolean {
 async function getGameDetails(
   block: ParsedScheduleGame,
   teamId: string,
-  cache: Map<string, ParsedScorecard | null>
+  cache: Map<string, ParsedScorecard | null>,
 ): Promise<ParsedScorecard | null> {
   if (cache.has(block.externalGameKey)) {
     return cache.get(block.externalGameKey) ?? null;
@@ -249,11 +253,147 @@ async function getGameDetails(
     return details;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.warn(
-      `IMLeagues scorecard lookup failed for ${block.externalGameKey}: ${message}`
-    );
+    console.warn(`IMLeagues scorecard lookup failed for ${block.externalGameKey}: ${message}`);
     cache.set(block.externalGameKey, null);
     return null;
+  }
+}
+
+type TeamResultOutcome = "win" | "loss" | "tie";
+
+function resultOutcomeForTeam(
+  team: TrackedTeam,
+  game: TrackedGame,
+):
+  | {
+      outcome: TeamResultOutcome;
+      teamScore?: number;
+      opponentScore?: number;
+    }
+  | undefined {
+  const isHome = game.homeTeamId ? game.homeTeamId === team.teamId : game.isHome;
+  if (isHome === undefined) return undefined;
+
+  const teamScore = isHome ? game.homeScore : game.awayScore;
+  const opponentScore = isHome ? game.awayScore : game.homeScore;
+
+  let outcome: TeamResultOutcome | undefined;
+  if (game.winner === "tie") {
+    outcome = "tie";
+  } else if (game.winner === "home") {
+    outcome = isHome ? "win" : "loss";
+  } else if (game.winner === "away") {
+    outcome = isHome ? "loss" : "win";
+  } else if (teamScore !== undefined && opponentScore !== undefined) {
+    outcome = teamScore > opponentScore ? "win" : teamScore < opponentScore ? "loss" : "tie";
+  }
+
+  if (!outcome) return undefined;
+  return { outcome, teamScore, opponentScore };
+}
+
+function buildResultEmbed(
+  team: TrackedTeam,
+  game: TrackedGame,
+  result: { outcome: TeamResultOutcome; teamScore?: number; opponentScore?: number },
+): EmbedBuilder {
+  const resultEmoji = result.outcome === "win" ? "🟢" : result.outcome === "loss" ? "🔴" : "🤝";
+  const resultLabel = result.outcome === "win" ? "Win" : result.outcome === "loss" ? "Loss" : "Tie";
+  const color =
+    result.outcome === "win" ? 0x57f287 : result.outcome === "loss" ? 0xed4245 : 0x95a5a6;
+  const scoreText =
+    result.teamScore !== undefined && result.opponentScore !== undefined
+      ? `${result.teamScore}–${result.opponentScore}`
+      : undefined;
+
+  const lines = [
+    `${resultEmoji} **${resultLabel}**${scoreText ? ` · **${scoreText}**` : ""} vs **${game.opponent}**`,
+  ];
+  const meta = [game.date, game.location].filter((part): part is string => Boolean(part));
+  if (meta.length > 0) lines.push(meta.join(" · "));
+  if (game.sport) lines.push(game.sport);
+
+  return new EmbedBuilder()
+    .setTitle(`🏁 Final Result — ${team.teamName.slice(0, 240)}`)
+    .setColor(color)
+    .setDescription(lines.join("\n"));
+}
+
+async function postCompletedResult(
+  client: Client,
+  team: TrackedTeam,
+  gameId: string,
+): Promise<void> {
+  if (processingResultGameIds.has(gameId)) return;
+  processingResultGameIds.add(gameId);
+
+  try {
+    const latest = getTrackedGame(gameId);
+    if (!latest || latest.state !== "completed" || latest.resultAnnouncedAt) {
+      return;
+    }
+    const result = resultOutcomeForTeam(team, latest);
+    if (!result) return;
+
+    const channel = await client.channels.fetch(team.channelId);
+    if (!channel || channel.type !== ChannelType.GuildText) {
+      throw new Error(
+        `Announcement channel ${team.channelId} is missing or is not a text channel.`,
+      );
+    }
+
+    const message = await (channel as TextChannel).send({
+      embeds: [buildResultEmbed(team, latest, result)],
+      allowedMentions: { parse: [] },
+    });
+
+    updateTrackedGame(latest.id, {
+      resultAnnouncedAt: new Date().toISOString(),
+      resultMessageId: message.id,
+    });
+  } finally {
+    processingResultGameIds.delete(gameId);
+  }
+}
+
+async function reconcileCompletedResults(
+  client: Client,
+  team: TrackedTeam,
+  blocks: Map<string, ParsedScheduleGame>,
+  now: Date,
+): Promise<void> {
+  const completed = listTrackedGames({
+    trackedTeamId: team.id,
+    state: "completed",
+  });
+  if (completed.length === 0) return;
+
+  for (const game of completed) {
+    if (game.resultAnnouncedAt) continue;
+    const block = blocks.get(game.externalGameKey);
+    if (!block) continue;
+    if (statusIsCancelled(block.statusText)) continue;
+
+    const hasResultData = Boolean(
+      block.winner !== undefined ||
+      block.homeScore !== undefined ||
+      block.awayScore !== undefined ||
+      (block.statusText && /(complete|final)/i.test(block.statusText)),
+    );
+    if (!hasResultData) continue;
+
+    const snapshot = buildSnapshot(team, block, null, game);
+    const updated = updateTrackedGame(game.id, snapshotUpdate(snapshot, now));
+    if (!updated || !resultOutcomeForTeam(team, updated)) continue;
+
+    try {
+      await postCompletedResult(client, team, updated.id);
+    } catch (err) {
+      console.error(
+        `Failed to post final result for IMLeagues game ${updated.externalGameKey}:`,
+        err,
+      );
+    }
   }
 }
 
@@ -261,25 +401,27 @@ async function cancelGameRecord(
   client: Client,
   game: TrackedGame,
   now: Date,
-  reason: string
+  reason: string,
 ): Promise<void> {
   if (game.state === "announced" && game.announcementId) {
     await cancelAnnouncement(client, game.announcementId).catch((err) => {
       console.error(
         `Failed to cancel announcement ${game.announcementId} for ${game.externalGameKey}:`,
-        err
+        err,
       );
     });
   }
   deleteTrackedGame(game.id);
-  console.log(`IMLeagues game ${game.externalGameKey} removed (${reason}) at ${now.toISOString()}.`);
+  console.log(
+    `IMLeagues game ${game.externalGameKey} removed (${reason}) at ${now.toISOString()}.`,
+  );
 }
 
 async function postPendingGame(
   client: Client,
   team: TrackedTeam,
   game: TrackedGame,
-  now: Date
+  now: Date,
 ): Promise<boolean> {
   if (processingGameIds.has(game.id)) return false;
   processingGameIds.add(game.id);
@@ -301,7 +443,9 @@ async function postPendingGame(
 
     const channel = await client.channels.fetch(team.channelId);
     if (!channel || channel.type !== ChannelType.GuildText) {
-      throw new Error(`Announcement channel ${team.channelId} is missing or is not a text channel.`);
+      throw new Error(
+        `Announcement channel ${team.channelId} is missing or is not a text channel.`,
+      );
     }
 
     updateTrackedGame(latest.id, { lastPostAttemptAt: now.toISOString() });
@@ -337,7 +481,7 @@ async function postPendingGame(
       await closeAnnouncement(client, announcement.id).catch((err) => {
         console.error(
           `Failed to close announcement ${announcement.id} immediately after posting:`,
-          err
+          err,
         );
       });
     }
@@ -354,7 +498,7 @@ async function postPendingGame(
 
 export async function flushDuePendingAnnouncements(
   client: Client,
-  options: { now?: Date } = {}
+  options: { now?: Date } = {},
 ): Promise<FlushResult> {
   if (flushInFlight) return flushInFlight;
 
@@ -377,10 +521,7 @@ async function performFlush(client: Client, now: Date): Promise<FlushResult> {
 
     if (game.lastPostAttemptAt) {
       const lastAttempt = Date.parse(game.lastPostAttemptAt);
-      if (
-        !Number.isNaN(lastAttempt) &&
-        now.getTime() - lastAttempt < POST_RETRY_DELAY_MS
-      ) {
+      if (!Number.isNaN(lastAttempt) && now.getTime() - lastAttempt < POST_RETRY_DELAY_MS) {
         continue;
       }
     }
@@ -408,7 +549,7 @@ async function reconcileTeam(
   blocks: Map<string, ParsedScheduleGame>,
   detailsCache: Map<string, ParsedScorecard | null>,
   now: Date,
-  stats: ImleaguesSyncStats
+  stats: ImleaguesSyncStats,
 ): Promise<void> {
   const observedTeamName = [...blocks.values()]
     .map((block) => {
@@ -514,7 +655,7 @@ async function reconcileTeam(
           await cancelAnnouncement(client, game.announcementId).catch((err) => {
             console.error(
               `Failed to cancel announcement ${game.announcementId} before repost:`,
-              err
+              err,
             );
           });
         }
@@ -575,6 +716,8 @@ async function reconcileTeam(
     }
     updateTrackedGame(game.id, pendingUpdate);
   }
+
+  await reconcileCompletedResults(client, team, blocks, now);
 
   for (const [key, block] of blocks) {
     if (processedKeys.has(key)) continue;
@@ -646,7 +789,7 @@ async function reconcileTeam(
 
 function collectNetworkDateRange(
   teams: TrackedTeam[],
-  now: Date
+  now: Date,
 ): { startDate: string; endDate: string } {
   let startDate = "9999-12-31";
   let endDate = "0000-01-01";
@@ -658,14 +801,23 @@ function collectNetworkDateRange(
     if (start < startDate) startDate = start;
     if (end > endDate) endDate = end;
 
-    const active = listTrackedGames({ trackedTeamId: team.id }).filter(
-      (game) => game.state === "pending" || game.state === "announced"
-    );
-    for (const game of active) {
+    const recentWindowStart = addDaysToDateString(today, -30);
+    const games = listTrackedGames({ trackedTeamId: team.id });
+    for (const game of games) {
       if (!game.date) continue;
-      const gameEnd = addDaysToDateString(game.date, 7);
-      if (gameEnd > endDate) endDate = gameEnd;
-      if (game.date < startDate && game.date >= addDaysToDateString(today, -30)) {
+      if (game.state === "pending" || game.state === "announced") {
+        const gameEnd = addDaysToDateString(game.date, 7);
+        if (gameEnd > endDate) endDate = gameEnd;
+        if (game.date < startDate && game.date >= recentWindowStart) {
+          startDate = game.date;
+        }
+      } else if (
+        game.state === "completed" &&
+        !game.resultAnnouncedAt &&
+        game.date >= recentWindowStart &&
+        game.date < startDate
+      ) {
+        // Keep recently completed games in range until their final result is available.
         startDate = game.date;
       }
     }
@@ -721,8 +873,7 @@ async function performSync(client: Client, now: Date): Promise<ImleaguesSyncStat
     for (const team of networkTeams) {
       const teamBlocks = new Map<string, ParsedScheduleGame>();
       for (const block of blocks) {
-        const involved =
-          block.home.teamId === team.teamId || block.away.teamId === team.teamId;
+        const involved = block.home.teamId === team.teamId || block.away.teamId === team.teamId;
         if (!involved) continue;
         if (!teamBlocks.has(block.externalGameKey)) {
           teamBlocks.set(block.externalGameKey, block);
@@ -750,7 +901,7 @@ async function performSync(client: Client, now: Date): Promise<ImleaguesSyncStat
 
 export function runImleaguesSync(
   client: Client,
-  options: { now?: Date } = {}
+  options: { now?: Date } = {},
 ): Promise<ImleaguesSyncStats> {
   if (syncInFlight) return syncInFlight;
   const promise = performSync(client, options.now ?? new Date()).finally(() => {
@@ -763,7 +914,7 @@ export function runImleaguesSync(
 export function runImleaguesSyncForTeam(
   client: Client,
   team: TrackedTeam,
-  options: { now?: Date } = {}
+  options: { now?: Date } = {},
 ): Promise<ImleaguesSyncStats> {
   const existing = teamSyncInFlight.get(team.id);
   if (existing) return existing;
@@ -809,7 +960,7 @@ export function runImleaguesSyncForTeam(
         teamBlocks,
         new Map<string, ParsedScorecard | null>(),
         now,
-        stats
+        stats,
       );
       stats.teamsProcessed++;
     } catch (err) {
@@ -830,10 +981,7 @@ export function runImleaguesSyncForTeam(
   return promise;
 }
 
-export function recomputePendingGamesForTeam(
-  team: TrackedTeam,
-  now: Date = new Date()
-): number {
+export function recomputePendingGamesForTeam(team: TrackedTeam, now: Date = new Date()): number {
   const pending = listTrackedGames({ trackedTeamId: team.id, state: "pending" });
   let changed = 0;
   for (const game of pending) {
@@ -870,8 +1018,7 @@ function scheduleNextSync(from: Date): void {
 
   let delay = base + jitter;
   if (consecutiveSyncFailures > 0) {
-    delay =
-      Math.min(base * Math.pow(2, consecutiveSyncFailures), MAX_BACKOFF_MS) + jitter;
+    delay = Math.min(base * Math.pow(2, consecutiveSyncFailures), MAX_BACKOFF_MS) + jitter;
   }
   nextSyncAt = from.getTime() + delay;
 }
@@ -934,18 +1081,17 @@ export function nudgeImleaguesScheduler(): void {
 
 export async function removeTrackedTeamAndGames(
   client: Client,
-  teamId: string
+  teamId: string,
 ): Promise<{ removedGames: number; cancelledAnnouncements: number }> {
   const linked = listAnnouncements().filter(
-    (announcement) =>
-      announcement.trackedTeamId === teamId && announcement.status !== "cancelled"
+    (announcement) => announcement.trackedTeamId === teamId && announcement.status !== "cancelled",
   );
   const cancelledIds = new Set<string>();
   for (const announcement of linked) {
     await cancelAnnouncement(client, announcement.id).catch((err) => {
       console.error(
         `Failed to cancel announcement ${announcement.id} while removing IMLeagues team ${teamId}:`,
-        err
+        err,
       );
     });
     cancelledIds.add(announcement.id);

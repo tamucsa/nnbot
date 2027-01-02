@@ -33,8 +33,7 @@ export const SECTION_META: Record<PanelSection, SectionMeta> = {
   verification: {
     key: "verification",
     label: "Verification & Moderation",
-    description:
-      "Configure member verification, nickname rules, and moderation logging.",
+    description: "Configure member verification, nickname rules, and moderation logging.",
     emoji: "🛡️",
   },
   matches: {

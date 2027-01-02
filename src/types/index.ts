@@ -79,6 +79,11 @@ export interface TrackedGame {
   surface?: string;
   location?: string;
   scorecardStatus?: string;
+  homeScore?: number;
+  awayScore?: number;
+  winner?: "home" | "away" | "tie";
+  resultAnnouncedAt?: string;
+  resultMessageId?: string;
   state: TrackedGameState;
   announceAt?: string;
   announcementId?: string;

@@ -53,7 +53,7 @@ export function isoDateToUsShort(dateStr: string): string {
 async function fetchJsonWithTimeout(
   url: string,
   init: RequestInit,
-  timeoutMs = 45_000
+  timeoutMs = 45_000,
 ): Promise<AjaxResponse> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -70,7 +70,7 @@ async function fetchJsonWithTimeout(
     }
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
-      throw new Error("IMLeagues request timed out.");
+      throw new Error("IMLeagues request timed out.", { cause: err });
     }
     throw err;
   } finally {
@@ -81,7 +81,7 @@ async function fetchJsonWithTimeout(
 export async function fetchNetworkSchedule(
   networkId: string,
   startDate: string,
-  endDate: string
+  endDate: string,
 ): Promise<ParsedScheduleGame[]> {
   const startUs = isoDateToUsShort(startDate);
   const endUs = isoDateToUsShort(endDate);
@@ -130,7 +130,7 @@ export async function fetchNetworkSchedule(
 export async function fetchScorecard(
   gameId: string,
   scorecardGameType: string,
-  teamId: string
+  teamId: string,
 ): Promise<ParsedScorecard> {
   const url =
     `${SCORECARD_ENDPOINT}&Action=view&GameId=${encodeURIComponent(gameId)}` +
@@ -149,9 +149,7 @@ export async function fetchScorecard(
 
   const isDone = json.IsDone ?? json.isDone;
   if (isDone === false) {
-    throw new Error(
-      json.Message ?? json.message ?? "IMLeagues scorecard request was rejected."
-    );
+    throw new Error(json.Message ?? json.message ?? "IMLeagues scorecard request was rejected.");
   }
 
   const html = json.Data ?? json.data ?? "";

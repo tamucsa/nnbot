@@ -80,7 +80,7 @@ function render(guildId: string, view: PanelView, note?: PanelNote, guild?: Guil
 async function showFieldModal(
   interaction: MessageComponentInteraction,
   guildId: string,
-  field: ConfigFieldKey
+  field: ConfigFieldKey,
 ): Promise<void> {
   if (!MODAL_FIELDS.includes(field)) return;
 
@@ -97,7 +97,7 @@ async function showFieldModal(
     .setRequired(true)
     .setMaxLength(isFormat ? 100 : isOffset ? 20 : 256)
     .setPlaceholder(
-      isFormat ? "e.g. {name}" : isOffset ? "e.g. 30m, 2h, 1d" : "e.g. ^(\\w+)\\s+CSA$"
+      isFormat ? "e.g. {name}" : isOffset ? "e.g. 30m, 2h, 1d" : "e.g. ^(\\w+)\\s+CSA$",
     );
 
   const current = isFormat
@@ -133,9 +133,7 @@ async function showAddBannedWordModal(interaction: MessageComponentInteraction):
   await interaction.showModal(modal);
 }
 
-export async function handleConfigPanelInteraction(
-  interaction: PanelInteraction
-): Promise<void> {
+export async function handleConfigPanelInteraction(interaction: PanelInteraction): Promise<void> {
   if (!interaction.inGuild() || !interaction.guildId) {
     await interaction
       .reply({ content: "This panel can only be used in a server.", flags: MessageFlags.Ephemeral })
@@ -175,16 +173,13 @@ export async function handleConfigPanelInteraction(
     if (FIELDS.some((field) => field.key === selected)) {
       await updatePanel(
         interaction,
-        render(guildId, { kind: "edit", field: selected as ConfigFieldKey }, undefined, guild)
+        render(guildId, { kind: "edit", field: selected as ConfigFieldKey }, undefined, guild),
       );
     }
     return;
   }
 
-  if (
-    action === "apply" &&
-    (interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu())
-  ) {
+  if (action === "apply" && (interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu())) {
     const field = parts[2] as ConfigFieldKey | undefined;
     if (!field) return;
 
@@ -219,7 +214,7 @@ export async function handleConfigPanelInteraction(
       : { kind: "error", text: result.error };
     await updatePanel(
       interaction,
-      render(guildId, { kind: "section", section: getFieldSection(field) }, note, guild)
+      render(guildId, { kind: "section", section: getFieldSection(field) }, note, guild),
     );
     return;
   }
@@ -251,7 +246,7 @@ export async function handleConfigPanelInteraction(
       : { kind: "error", text: result.error };
     await updatePanel(
       interaction,
-      render(guildId, { kind: "section", section: getFieldSection(field) }, note, guild)
+      render(guildId, { kind: "section", section: getFieldSection(field) }, note, guild),
     );
     return;
   }
@@ -267,8 +262,8 @@ export async function handleConfigPanelInteraction(
           guildId,
           { kind: "section", section: destination as PanelSection },
           undefined,
-          guild
-        )
+          guild,
+        ),
       );
     }
     return;
@@ -320,7 +315,7 @@ export async function handleConfigPanelInteraction(
     if (interaction.isModalSubmit()) {
       const value = interaction.fields.getTextInputValue("value");
       let result: ConfigResult;
-      let view: PanelView = { kind: "main" };
+      let view: PanelView;
       let successText: string;
 
       if (field === "nicknameFormat") {
